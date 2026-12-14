@@ -105,6 +105,9 @@
   .drawer-panel { width: 260px; background: #121726; height: 100%; padding: 18px 14px; border-left: 1px solid #253358; display: flex; flex-direction: column; gap: 8px; }
   .drawer-panel button { background: #192136; border: 1px solid #263459; color: #fff; padding: 11px 12px; border-radius: 10px; text-align: right; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
   .toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); background: #1b2540; border: 1px solid var(--gold); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 100; display: none; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+  .product-img { position: relative; width: 64px; height: 64px; margin: 0 auto; border-radius: 14px; overflow: hidden; background: #0d0917; border: 1px solid #3b2660; display: flex; align-items: center; justify-content: center; }
+  .product-img svg { width: 70%; height: 70%; }
+  .product-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #0d0917; }
   .toast.show { display: block; }
 </style>
 </head>
@@ -215,7 +218,7 @@
 <div class="toast" id="toast"></div>
 <script>
 const API_URL = 'https://aloqab-store.alylahsab.workers.dev/api/products';
-const MARKUP = 1.10;
+const MARKUP = 1.20;
 const CATEGORIES = [
   { id: 'games', title: 'الألعاب', en: 'GAMES', keywords: /game|لعبة|ألعاب|العاب|pubg|free fire|ببجي|فري/, color: '#f59e0b', icon: 'gamepad' },
   { id: 'apps', title: 'التطبيقات', en: 'CHAT APPS', keywords: /app|تطبيق|chat|دردش|bigo|تيك/, color: '#38bdf8', icon: 'chat' },
@@ -322,6 +325,22 @@ function formatPrice(p) {
   return min > 1 ? 'من ' + money(unit * min) : money(unit);
 }
 
+/* ===== صور المنتجات ===== */
+const IMG_BASE = 'https://api.tartousi-store1.com';
+function getProductImage(p) {
+  const src = p.image ?? p.image_url ?? p.img ?? p.icon ?? p.logo ?? p.thumbnail ?? p.photo ?? p.picture ?? p.category_img ?? p.category_image;
+  if (!src || typeof src !== 'string') return '';
+  if (/^https?:\/\//i.test(src) || src.startsWith('data:')) return src;
+  if (src.startsWith('//')) return 'https:' + src;
+  return IMG_BASE + (src.startsWith('/') ? '' : '/') + src;
+}
+function productImageHTML(p, catObj) {
+  const fallback = getIconSVG(catObj.icon, catObj.color);
+  const src = getProductImage(p);
+  const img = src ? `<img src="${escapeHTML(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : '';
+  return `<div class="product-img">${fallback}${img}</div>`;
+}
+
 function renderCategoriesGrid() {
   return `<div class="cat-grid">${CATEGORIES.map(cat => `<button class="cat-item" onclick="openCategory('${cat.id}')"><div class="cat-tile"><span class="tile-mini-logo">ALOQAB</span><div class="tile-icon">${getIconSVG(cat.icon, cat.color)}</div><span class="tile-en-tag">${cat.en}</span></div><span class="cat-label">${cat.title}</span></button>`).join('')}</div>`;
 }
@@ -338,7 +357,7 @@ function renderProductCards(list) {
     const priceOk = unit > 0;
     const available = p.available !== false && p.available !== 0 && p.available !== '0' && priceOk;
     const catObj = CATEGORIES.find(c => c.id === mapProductToCategoryId(p)) || CATEGORIES[1];
-    return `<div class="product-card"><div><div style="width:42px;height:42px;margin:0 auto">${getIconSVG(catObj.icon, catObj.color)}</div><h3>${escapeHTML(p.name || 'منتج رقمي')}</h3><p class="product-cat">${escapeHTML(p.category_name || catObj.title)}</p></div><div><div class="product-price">${escapeHTML(priceText)}</div><p class="product-min">${minQ > 1 ? 'الحد الأدنى: ' + minQ : ''}</p><button class="buy-btn" ${available ? '' : 'disabled'} data-name="${escapeHTML(p.name || 'المنتج')}" data-unit="${unit}" data-min="${minQ}" data-max="${maxQ}" onclick="openOrderModal(this.dataset.name, +this.dataset.unit, +this.dataset.min, +this.dataset.max)">${available ? 'اطلب الشحن' : 'غير متوفر'}</button></div></div>`;
+    return `<div class="product-card"><div>${productImageHTML(p, catObj)}<h3>${escapeHTML(p.name || 'منتج رقمي')}</h3><p class="product-cat">${escapeHTML(p.category_name || catObj.title)}</p></div><div><div class="product-price">${escapeHTML(priceText)}</div><p class="product-min">${minQ > 1 ? 'الحد الأدنى: ' + minQ : ''}</p><button class="buy-btn" ${available ? '' : 'disabled'} data-name="${escapeHTML(p.name || 'المنتج')}" data-unit="${unit}" data-min="${minQ}" data-max="${maxQ}" onclick="openOrderModal(this.dataset.name, +this.dataset.unit, +this.dataset.min, +this.dataset.max)">${available ? 'اطلب الشحن' : 'غير متوفر'}</button></div></div>`;
   }).join('');
 }
 
