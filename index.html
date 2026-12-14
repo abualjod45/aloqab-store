@@ -7,7 +7,6 @@
 <title>ALOQAB | متجر العقاب</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
-
 :root {
   --gold:#e9bd65;
   --purple:#8c43ff;
@@ -79,7 +78,14 @@ section{padding:35px 5%}
 .product .symbol{font-size:37px}
 .product h3{color:var(--gold);margin:10px 0 4px}
 .product p{color:var(--muted);font-size:13px}
+.product .price{
+  color:#fff;font-size:19px;font-weight:800;
+  margin:12px 0;
+}
 .product .buy{margin-top:8px;width:100%}
+.product .buy:disabled{
+  opacity:.45;cursor:not-allowed;
+}
 .info-grid{
   display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
 }
@@ -88,10 +94,9 @@ section{padding:35px 5%}
   border-radius:12px;padding:17px;text-align:center;
 }
 .info strong{color:var(--gold)}
-select,input{
-  width:100%;padding:12px;margin:7px 0;
-  background:#211a29;color:white;border:1px solid #574363;
-  border-radius:8px;font-family:inherit;
+.status{
+  color:var(--muted);text-align:center;
+  padding:20px;grid-column:1/-1;
 }
 footer{
   text-align:center;padding:30px 15px;
@@ -152,50 +157,8 @@ footer b{color:var(--gold)}
 
 <section id="products">
   <h2 class="section-title">منتجاتنا</h2>
-  <div class="products">
-
-    <div class="product" data-category="games">
-      <div class="symbol">🔥</div>
-      <h3>Free Fire</h3>
-      <p>شحن جواهر فري فاير</p>
-      <button class="buy" onclick="order('Free Fire')">اطلب الشحن</button>
-    </div>
-
-    <div class="product" data-category="games">
-      <div class="symbol">🎮</div>
-      <h3>PUBG Mobile</h3>
-      <p>شحن شدات ببجي</p>
-      <button class="buy" onclick="order('PUBG Mobile')">اطلب الشحن</button>
-    </div>
-
-    <div class="product" data-category="apps">
-      <div class="symbol">🎵</div>
-      <h3>TikTok</h3>
-      <p>شحن عملات تيك توك</p>
-      <button class="buy" onclick="order('TikTok')">اطلب الشحن</button>
-    </div>
-
-    <div class="product" data-category="apps">
-      <div class="symbol">💎</div>
-      <h3>Gela</h3>
-      <p>شحن عملات التطبيق</p>
-      <button class="buy" onclick="order('Gela')">اطلب الشحن</button>
-    </div>
-
-    <div class="product" data-category="cards">
-      <div class="symbol">💳</div>
-      <h3>Google Play</h3>
-      <p>بطاقات جوجل بلاي الرقمية</p>
-      <button class="buy" onclick="order('Google Play')">اطلب الشحن</button>
-    </div>
-
-    <div class="product" data-category="cards">
-      <div class="symbol">🕹️</div>
-      <h3>PlayStation</h3>
-      <p>بطاقات بلايستيشن</p>
-      <button class="buy" onclick="order('PlayStation')">اطلب الشحن</button>
-    </div>
-
+  <div class="products" id="products-list">
+    <p class="status">جارٍ تحميل المنتجات...</p>
   </div>
 </section>
 
@@ -218,18 +181,132 @@ footer b{color:var(--gold)}
 </footer>
 
 <script>
-function filter(category,button){
-  document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));
-  button.classList.add('active');
-  document.querySelectorAll('.product').forEach(item=>{
-    item.style.display=(category==='all'||item.dataset.category===category)?'block':'none';
-  });
+const API_URL = 'https://aloqab-store.alylahsab.workers.dev/api/products';
+let allProducts = [];
+
+function getCategory(product) {
+  const name = String(product.category_name || '').toLowerCase();
+
+  if (/game|لعبة|ألعاب|العاب/.test(name)) return 'games';
+  if (/card|بطاق/.test(name)) return 'cards';
+  if (/app|تطبيق/.test(name)) return 'apps';
+
+  return 'apps';
 }
 
-function order(product){
-  alert('تم اختيار '+product+
-  '\nسيتم تفعيل الطلبات والشحن التلقائي بعد ربط نظام API.');
+function getSymbol(category) {
+  if (category === 'games') return '🎮';
+  if (category === 'cards') return '💳';
+  return '📱';
 }
+
+function getProducts(data) {
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray(data.data)) return data.data;
+  if (data && Array.isArray(data.products)) return data.products;
+  if (data && data.data && Array.isArray(data.data.products)) {
+    return data.data.products;
+  }
+  return [];
+}
+
+async function loadProducts() {
+  const container = document.getElementById('products-list');
+
+  try {
+    const response = await fetch(API_URL);
+
+    if (!response.ok) {
+      throw new Error('تعذر الاتصال بخدمة المنتجات');
+    }
+
+    const data = await response.json();
+    allProducts = getProducts(data);
+
+    if (!allProducts.length) {
+      container.innerHTML =
+        '<p class="status">لم يتم العثور على منتجات.</p>';
+      return;
+    }
+
+    renderProducts(allProducts);
+
+  } catch (error) {
+    console.error(error);
+    container.innerHTML =
+      '<p class="status">تعذر تحميل المنتجات حالياً. حاول مرة أخرى لاحقاً.</p>';
+  }
+}
+
+function renderProducts(products) {
+  const container = document.getElementById('products-list');
+
+  if (!products.length) {
+    container.innerHTML =
+      '<p class="status">لا توجد منتجات في هذا القسم حالياً.</p>';
+    return;
+  }
+
+  container.innerHTML = products.map(product => {
+    const category = getCategory(product);
+    const price = Number(product.price);
+    const validPrice = Number.isFinite(price) && price >= 0;
+    const sellingPrice = validPrice ? price * 1.12 : null;
+    const available = product.available !== false &&
+                      product.available !== 0 &&
+                      product.available !== '0';
+
+    return `
+      <div class="product" data-category="${category}">
+        <div class="symbol">${getSymbol(category)}</div>
+        <h3>${escapeHTML(product.name || 'منتج')}</h3>
+        <p>${escapeHTML(product.category_name || 'منتج رقمي')}</p>
+        <div class="price">
+          ${sellingPrice !== null ? '$' + sellingPrice.toFixed(2) : 'السعر غير متاح'}
+        </div>
+        <button class="buy" ${available ? '' : 'disabled'}
+          onclick="order('${escapeJS(product.name || 'المنتج')}')">
+          ${available ? 'اطلب الشحن' : 'غير متوفر حالياً'}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
+  })[char]);
+}
+
+function escapeJS(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function filter(category, button) {
+  document.querySelectorAll('.category').forEach(item => {
+    item.classList.remove('active');
+  });
+
+  button.classList.add('active');
+
+  const filtered = category === 'all'
+    ? allProducts
+    : allProducts.filter(product => getCategory(product) === category);
+
+  renderProducts(filtered);
+}
+
+function order(product) {
+  alert('اخترت: ' + product +
+    '\nنظام الطلب والدفع قيد التجهيز، ولم يتم تنفيذ أي عملية شحن.');
+}
+
+loadProducts();
 </script>
 
 </body>
