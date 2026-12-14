@@ -1,0 +1,236 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALOQAB | متجر العقاب</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+
+:root {
+  --gold:#e9bd65;
+  --purple:#8c43ff;
+  --bg:#08070c;
+  --panel:#15121c;
+  --muted:#aaa2b4;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:white;
+  font-family:'Cairo',sans-serif;
+}
+header{
+  background:linear-gradient(120deg,#08070c,#21132d,#08070c);
+  border-bottom:1px solid #624323;
+  padding:14px 5%;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:10;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{width:54px;height:54px;object-fit:contain}
+.brand h2{margin:0;color:var(--gold);font-size:22px}
+.brand small{display:block;color:#c6b6a0;font-size:11px}
+nav{display:flex;gap:18px;align-items:center}
+nav a{color:white;text-decoration:none;font-size:14px}
+nav a:hover{color:var(--gold)}
+.hero{
+  min-height:430px;padding:55px 20px;
+  display:flex;align-items:center;justify-content:center;
+  text-align:center;
+  background:
+  radial-gradient(ellipse at center,#38205266,transparent 65%),
+  linear-gradient(#08070c,#120c19);
+}
+.hero img{width:170px;height:170px;object-fit:contain;filter:drop-shadow(0 0 22px #a65cff)}
+.hero h1{font-size:42px;margin:10px 0;color:var(--gold)}
+.hero p{color:#d0c6d8;margin:8px}
+.hero button,.buy{
+  background:linear-gradient(120deg,#f2cf81,#a8752e);
+  border:0;color:#170e08;padding:12px 28px;
+  border-radius:9px;font-family:inherit;font-weight:800;
+  cursor:pointer;margin-top:20px;
+}
+section{padding:35px 5%}
+.section-title{
+  color:var(--gold);font-size:24px;
+  border-right:4px solid var(--purple);
+  padding-right:12px;margin-bottom:22px;
+}
+.categories{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:12px;
+}
+.category{
+  background:var(--panel);border:1px solid #392c45;
+  padding:17px 8px;border-radius:12px;text-align:center;
+  cursor:pointer;color:white;font-family:inherit;
+}
+.category.active,.category:hover{
+  border-color:var(--gold);background:#24192d;
+}
+.products{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:16px;
+}
+.product{
+  background:linear-gradient(145deg,#1b1622,#100e15);
+  border:1px solid #392b44;border-radius:14px;
+  padding:20px;text-align:center;
+}
+.product .symbol{font-size:37px}
+.product h3{color:var(--gold);margin:10px 0 4px}
+.product p{color:var(--muted);font-size:13px}
+.product .buy{margin-top:8px;width:100%}
+.info-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
+}
+.info{
+  background:var(--panel);border:1px solid #38283e;
+  border-radius:12px;padding:17px;text-align:center;
+}
+.info strong{color:var(--gold)}
+select,input{
+  width:100%;padding:12px;margin:7px 0;
+  background:#211a29;color:white;border:1px solid #574363;
+  border-radius:8px;font-family:inherit;
+}
+footer{
+  text-align:center;padding:30px 15px;
+  border-top:1px solid #453324;color:var(--muted);
+  font-size:13px;
+}
+footer b{color:var(--gold)}
+@media(max-width:650px){
+  nav{gap:9px}nav a{font-size:11px}
+  .brand h2{font-size:18px}
+  .categories{grid-template-columns:repeat(2,1fr)}
+  .products{grid-template-columns:repeat(2,1fr)}
+  .info-grid{grid-template-columns:1fr}
+  .hero h1{font-size:32px}
+  .hero img{width:135px;height:135px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <img src="./file_000000001c24824397da49318697802d.png" alt="ALOQAB">
+    <div>
+      <h2>ALOQAB</h2>
+      <small>متجر العقاب للشحن الإلكتروني</small>
+    </div>
+  </div>
+  <nav>
+    <a href="#home">الرئيسية</a>
+    <a href="#categories">الأقسام</a>
+    <a href="#products">المنتجات</a>
+    <a href="#payment">الدفع</a>
+  </nav>
+</header>
+
+<div class="hero" id="home">
+  <div>
+    <img src="./file_000000001c24824397da49318697802d.png" alt="شعار العقاب">
+    <h1>مرحباً بك في ALOQAB</h1>
+    <p>وجهتك المميزة لشحن التطبيقات والألعاب والبطاقات الرقمية</p>
+    <p>سرعة • أمان • ثقة</p>
+    <button onclick="document.getElementById('products').scrollIntoView({behavior:'smooth'})">
+      اكتشف منتجاتنا
+    </button>
+  </div>
+</div>
+
+<section id="categories">
+  <h2 class="section-title">أقسام المتجر</h2>
+  <div class="categories">
+    <button class="category active" onclick="filter('all',this)">جميع المنتجات</button>
+    <button class="category" onclick="filter('apps',this)">التطبيقات</button>
+    <button class="category" onclick="filter('games',this)">الألعاب</button>
+    <button class="category" onclick="filter('cards',this)">البطاقات الرقمية</button>
+  </div>
+</section>
+
+<section id="products">
+  <h2 class="section-title">منتجاتنا</h2>
+  <div class="products">
+
+    <div class="product" data-category="games">
+      <div class="symbol">🔥</div>
+      <h3>Free Fire</h3>
+      <p>شحن جواهر فري فاير</p>
+      <button class="buy" onclick="order('Free Fire')">اطلب الشحن</button>
+    </div>
+
+    <div class="product" data-category="games">
+      <div class="symbol">🎮</div>
+      <h3>PUBG Mobile</h3>
+      <p>شحن شدات ببجي</p>
+      <button class="buy" onclick="order('PUBG Mobile')">اطلب الشحن</button>
+    </div>
+
+    <div class="product" data-category="apps">
+      <div class="symbol">🎵</div>
+      <h3>TikTok</h3>
+      <p>شحن عملات تيك توك</p>
+      <button class="buy" onclick="order('TikTok')">اطلب الشحن</button>
+    </div>
+
+    <div class="product" data-category="apps">
+      <div class="symbol">💎</div>
+      <h3>Gela</h3>
+      <p>شحن عملات التطبيق</p>
+      <button class="buy" onclick="order('Gela')">اطلب الشحن</button>
+    </div>
+
+    <div class="product" data-category="cards">
+      <div class="symbol">💳</div>
+      <h3>Google Play</h3>
+      <p>بطاقات جوجل بلاي الرقمية</p>
+      <button class="buy" onclick="order('Google Play')">اطلب الشحن</button>
+    </div>
+
+    <div class="product" data-category="cards">
+      <div class="symbol">🕹️</div>
+      <h3>PlayStation</h3>
+      <p>بطاقات بلايستيشن</p>
+      <button class="buy" onclick="order('PlayStation')">اطلب الشحن</button>
+    </div>
+
+  </div>
+</section>
+
+<section id="payment">
+  <h2 class="section-title">طرق الدفع والعملات</h2>
+  <div class="info-grid">
+    <div class="info">💵<br><strong>الدولار الأمريكي</strong></div>
+    <div class="info">🇸🇾<br><strong>الليرة السورية</strong></div>
+    <div class="info">₮<br><strong>USDT - BEP20</strong></div>
+    <div class="info">💳<br><strong>شام كاش</strong></div>
+    <div class="info">📱<br><strong>سيريتل كاش</strong></div>
+    <div class="info">🔒<br><strong>طلبات آمنة</strong></div>
+  </div>
+</section>
+
+<footer>
+  <b>ALOQAB © 2026</b>
+  <p>جميع الحقوق محفوظة لمتجر العقاب</p>
+  <p>متجر متخصص في شحن التطبيقات والألعاب والبطاقات الرقمية</p>
+</footer>
+
+<script>
+function filter(category,button){
+  document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));
+  button.classList.add('active');
+  document.querySelectorAll('.product').forEach(item=>{
+    item.style.display=(category==='all'||item.dataset.category===category)?'block':'none';
+  });
+}
+
+function order(product){
+  alert('تم اختيار '+product+
+  '\nسيتم تفعيل الطلبات والشحن التلقائي بعد ربط نظام API.');
+}
+</script>
+
+</body>
+</html>
