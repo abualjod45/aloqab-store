@@ -19,311 +19,356 @@
     --text: #ffffff;
     --muted: #aca3ba;
     --border: #32234d;
-    --success: #22c55e;
-    --danger: #ef4444;
   }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Cairo', sans-serif; padding-bottom: 84px; min-height: 100vh; }
+  .app-shell { max-width: 640px; margin: 0 auto; min-height: 100vh; position: relative; }
+  .top-bar { background: linear-gradient(135deg, #1b102b 0%, #4c1d95 50%, #26103d 100%); border-bottom: 1.5px solid rgba(233, 189, 101, 0.55); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 40; box-shadow: 0 4px 16px rgba(124, 58, 237, 0.25); }
+  .brand-btn { display: flex; align-items: center; gap: 8px; background: none; border: none; color: #fff; cursor: pointer; padding: 2px; font-family: inherit; }
+  .brand-logo-wrap { width: 38px; height: 38px; border-radius: 10px; background: #09070f; border: 1.5px solid rgba(233, 189, 101, 0.75); box-shadow: 0 0 10px rgba(168, 85, 247, 0.45); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .brand-logo-wrap img { width: 100%; height: 100%; object-fit: cover; }
+  .brand-name { font-weight: 800; font-size: 16px; letter-spacing: 0.5px; color: var(--gold); }
+  .top-actions { display: flex; align-items: center; gap: 10px; }
+  .icon-btn { background: none; border: none; color: #fff; cursor: pointer; padding: 5px; display: flex; align-items: center; justify-content: center; position: relative; border-radius: 8px; }
+  .icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
+  .notif-dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+  .vip-badge { background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.25); color: #fff; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; cursor: pointer; font-family: inherit; }
+  .balance-pill { display: flex; align-items: center; gap: 6px; background: rgba(11, 13, 19, 0.35); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; padding: 3px 9px 3px 5px; font-size: 12px; font-weight: 700; color: #fff; cursor: pointer; font-family: inherit; }
+  .balance-plus { width: 18px; height: 18px; border-radius: 50%; background: #fff; color: var(--primary-dark); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; line-height: 1; }
+  .search-wrap { padding: 12px 14px 8px; }
+  .search-box { display: flex; align-items: center; gap: 10px; background: #13101d; border: 1px solid #352552; border-radius: 999px; padding: 9px 16px; transition: border-color 0.2s, box-shadow 0.2s; }
+  .search-box:focus-within { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.28); }
+  .search-box input { width: 100%; background: none; border: none; outline: none; color: #fff; font-family: inherit; font-size: 14px; }
+  .search-box input::placeholder { color: #7c8497; }
+  .clear-search { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; display: none; }
+  .clear-search.visible { display: inline-block; }
+  .content { padding: 6px 14px 20px; }
+  .cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 10px; }
+  .cat-item { display: flex; flex-direction: column; align-items: center; background: none; border: none; padding: 0; cursor: pointer; color: #fff; font-family: inherit; text-align: center; transition: transform 0.16s ease; }
+  .cat-item:active { transform: scale(0.96); }
+  .cat-tile { width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid #3b2660; background-color: #0d0917; background-image: linear-gradient(rgba(168, 85, 247, 0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(168, 85, 247, 0.14) 1px, transparent 1px), radial-gradient(circle at 50% 45%, rgba(140, 67, 255, 0.34), rgba(8, 7, 13, 0.96) 72%); background-size: 16px 16px, 16px 16px, 100% 100%; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); transition: border-color 0.2s, box-shadow 0.2s; }
+  .cat-item:hover .cat-tile { border-color: var(--gold); box-shadow: 0 6px 18px rgba(140, 67, 255, 0.38); }
+  .tile-mini-logo { position: absolute; top: 7px; left: 50%; transform: translateX(-50%); font-size: 9px; font-weight: 800; letter-spacing: 0.8px; color: rgba(233, 189, 101, 0.9); background: rgba(11, 20, 42, 0.75); padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(233, 189, 101, 0.25); }
+  .tile-icon { width: 50%; height: 50%; display: flex; align-items: center; justify-content: center; margin-top: 4px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55)); }
+  .tile-icon svg { width: 100%; height: 100%; }
+  .tile-en-tag { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); background: rgba(6, 10, 22, 0.78); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; font-size: 8.5px; font-weight: 700; letter-spacing: 0.4px; padding: 2px 7px; border-radius: 5px; white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
+  .cat-label { margin-top: 6px; font-size: 12px; font-weight: 700; color: #eef2ff; line-height: 1.3; }
+  .view-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .view-title-wrap { display: flex; align-items: center; gap: 10px; }
+  .back-btn { background: var(--surface); border: 1px solid var(--border); color: #fff; border-radius: 10px; padding: 6px 12px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+  .back-btn:hover { border-color: var(--primary-glow); }
+  .view-title { margin: 0; font-size: 17px; font-weight: 800; color: var(--gold); }
+  .products-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (min-width: 520px) { .products-grid { grid-template-columns: repeat(3, 1fr); } }
+  .product-card { background: linear-gradient(155deg, #191229 0%, #0d0a14 100%); border: 1px solid #352552; border-radius: 14px; padding: 14px 12px; text-align: center; display: flex; flex-direction: column; justify-content: space-between; }
+  .product-card h3 { margin: 8px 0 4px; font-size: 14px; color: #fff; line-height: 1.35; }
+  .product-cat { font-size: 11px; color: var(--muted); margin: 0; }
+  .product-price { margin: 10px 0; font-size: 16px; font-weight: 800; color: var(--gold); }
+  .buy-btn { width: 100%; background: linear-gradient(135deg, #f2cf81, #b67d24); color: #160e05; border: none; border-radius: 9px; padding: 9px 10px; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+  .buy-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .state-box { grid-column: 1 / -1; background: var(--surface); border: 1px dashed #2d3c66; border-radius: 14px; padding: 26px 16px; text-align: center; color: var(--muted); font-size: 14px; }
+  .retry-btn { margin-top: 10px; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 7px 16px; font-family: inherit; font-weight: 700; cursor: pointer; }
+  .panel-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .panel-card h3 { margin: 0 0 10px; font-size: 15px; color: var(--gold); }
+  .pay-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .pay-item { background: #0d1324; border: 1px solid #223055; border-radius: 12px; padding: 12px; text-align: center; font-size: 13px; font-weight: 700; }
+  .pay-item span { display: block; font-size: 22px; margin-bottom: 4px; }
+  .order-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #1e2842; font-size: 13px; }
+  .order-row:last-child { border-bottom: none; }
+  .app-footer { text-align: center; padding: 18px 12px 10px; color: #6f7a94; font-size: 12px; }
+  .fab-wrap { position: fixed; bottom: 78px; left: 16px; z-index: 45; }
+  @media (min-width: 660px) { .fab-wrap { left: calc(50% - 304px); } }
+  .fab-btn { width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, #9333ea, #581c87); border: 2px solid rgba(233, 189, 101, 0.65); color: var(--gold); font-size: 20px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 18px rgba(140, 67, 255, 0.4); display: flex; align-items: center; justify-content: center; }
+  .fab-menu { position: absolute; bottom: 58px; left: 0; background: #171e30; border: 1px solid #2b3a63; border-radius: 12px; padding: 6px; min-width: 170px; display: none; flex-direction: column; gap: 4px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55); }
+  .fab-menu.open { display: flex; }
+  .fab-menu button { background: none; border: none; color: #fff; text-align: right; padding: 8px 10px; border-radius: 8px; font-family: inherit; font-size: 13px; cursor: pointer; }
+  .fab-menu button:hover { background: rgba(67, 104, 216, 0.25); }
+  .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 640px; height: 62px; background: linear-gradient(180deg, #3b1770 0%, #230e45 100%); display: flex; align-items: center; justify-content: space-around; z-index: 50; box-shadow: 0 -3px 16px rgba(0, 0, 0, 0.55); border-top: 1px solid rgba(233, 189, 101, 0.45); }
+  .nav-btn { background: none; border: none; color: rgba(255, 255, 255, 0.78); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 12px; position: relative; font-family: inherit; }
+  .nav-btn.active { color: #fff; }
+  .nav-badge { position: absolute; top: 2px; right: 6px; background: var(--gold); color: #141008; font-size: 10px; font-weight: 800; min-width: 16px; height: 16px; border-radius: 999px; display: none; align-items: center; justify-content: center; padding: 0 4px; }
+  .nav-badge.visible { display: inline-flex; }
+  .nav-home-btn { width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(180deg, #9333ea 0%, #581c87 100%); border: 4px solid var(--bg); color: var(--gold); display: flex; align-items: center; justify-content: center; margin-top: -24px; cursor: pointer; box-shadow: 0 0 14px rgba(168, 85, 247, 0.5); }
+  .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68); z-index: 80; display: none; align-items: center; justify-content: center; padding: 16px; }
+  .overlay.open { display: flex; }
+  .modal-card { background: #141927; border: 1px solid #2b3a63; border-radius: 16px; width: 100%; max-width: 400px; padding: 18px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .modal-head h3 { margin: 0; color: var(--gold); font-size: 16px; }
+  .close-modal { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .field input, .field select { width: 100%; background: #0c101b; border: 1px solid #283559; border-radius: 10px; padding: 10px 12px; color: #fff; font-family: inherit; font-size: 14px; outline: none; }
+  .drawer { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 90; display: none; justify-content: flex-start; }
+  .drawer.open { display: flex; }
+  .drawer-panel { width: 260px; background: #121726; height: 100%; padding: 18px 14px; border-left: 1px solid #253358; display: flex; flex-direction: column; gap: 8px; }
+  .drawer-panel button { background: #192136; border: 1px solid #263459; color: #fff; padding: 11px 12px; border-radius: 10px; text-align: right; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); background: #1b2540; border: 1px solid var(--gold); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 100; display: none; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="top-bar">
+    <button class="brand-btn" onclick="goHome()" title="الرئيسية">
+      <div class="brand-logo-wrap">
+        <img src="./file_000000001c24824397da49318697802d.png" alt="ALOQAB">
+      </div>
+      <span class="brand-name">ALOQAB</span>
+    </button>
+    <div class="top-actions">
+      <button class="icon-btn" onclick="openInfoModal('الإشعارات', 'مرحباً بك في متجر العقاب! النظام جاهز لاستقبال طلبات الشحن الإلكتروني بأفضل الأسعار.')" aria-label="الإشعارات">
+        <span class="notif-dot"></span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+      </button>
+      <button class="vip-badge" onclick="openInfoModal('عضوية VIP1', 'أنت الآن على مستوى VIP1. يتم احتساب الأسعار تلقائياً مع خصومات الفئة الخاصة بك.')">VIP1</button>
+      <button class="balance-pill" onclick="switchTab('wallet')"><span>$ 0.000</span><span class="balance-plus">+</span></button>
+      <button class="icon-btn" onclick="toggleDrawer(true)" aria-label="القائمة">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+  </header>
 
-  * {
-    box-sizing: border-box;
-    -webkit-tap-highlight-color: transparent;
-  }
+  <div class="search-wrap">
+    <div class="search-box">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8f98ad" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>
+      <input type="search" id="search-input" placeholder="بحث" oninput="handleSearch()">
+      <button class="clear-search" id="clear-search" onclick="clearSearch()">✕</button>
+    </div>
+  </div>
 
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Cairo', sans-serif;
-    padding-bottom: 84px;
-    min-height: 100vh;
-  }
+  <main class="content" id="main-content"></main>
+  <footer class="app-footer">ALOQAB © 2026 — متجر العقاب للشحن الإلكتروني</footer>
+</div>
 
-  .app-shell {
-    max-width: 640px;
-    margin: 0 auto;
-    min-height: 100vh;
-    position: relative;
-  }
+<div class="fab-wrap">
+  <div class="fab-menu" id="fab-menu">
+    <button onclick="switchTab('all'); toggleFab(false)">📦 جميع المنتجات</button>
+    <button onclick="switchTab('wallet'); toggleFab(false)">💳 طرق الدفع المتاحة</button>
+    <button onclick="loadProducts(); toggleFab(false)">🔄 تحديث الأسعار</button>
+  </div>
+  <button class="fab-btn" onclick="toggleFab()" aria-label="خيارات سريعة">•••</button>
+</div>
 
-  .top-bar {
-    background: linear-gradient(135deg, #1b102b 0%, #4c1d95 50%, #26103d 100%);
-    border-bottom: 1.5px solid rgba(233, 189, 101, 0.55);
-    padding: 10px 14px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    box-shadow: 0 4px 16px rgba(124, 58, 237, 0.25);
-  }
+<nav class="bottom-nav">
+  <button class="nav-btn" id="nav-orders" onclick="switchTab('orders')" aria-label="الطلبات">
+    <span class="nav-badge" id="orders-badge">0</span>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zm10 0c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2zM7.17 14.75l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-2H1v2h2l3.6 7.59-1.35 2.44C4.52 15.37 5.48 17 7 17h12v-2H7.42c-.14 0-.25-.11-.25-.25z"/></svg>
+  </button>
+  <button class="nav-btn" id="nav-topup" onclick="switchTab('wallet')" aria-label="شحن الرصيد">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+  </button>
+  <button class="nav-home-btn" onclick="goHome()" aria-label="الرئيسية">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+  </button>
+  <button class="nav-btn" id="nav-wallet" onclick="switchTab('wallet')" aria-label="المحفظة">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 7H5V5h14v2h2V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zm-2 8a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>
+  </button>
+  <button class="nav-btn" id="nav-account" onclick="switchTab('account')" aria-label="الحساب والأمان">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 10.99h6c-.53 3.72-2.92 7.05-6 8.15V13H6V6.3l6-2.25v8.94z"/></svg>
+  </button>
+</nav>
 
-  .brand-btn {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: none;
-    border: none;
-    color: #fff;
-    cursor: pointer;
-    padding: 2px;
-    font-family: inherit;
-  }
+<div class="drawer" id="side-drawer" onclick="if(event.target===this) toggleDrawer(false)">
+  <div class="drawer-panel">
+    <div class="modal-head"><h3>متجر العقاب ALOQAB</h3><button class="close-modal" onclick="toggleDrawer(false)">✕</button></div>
+    <button onclick="goHome(); toggleDrawer(false)">🏠 الرئيسية (الأقسام)</button>
+    <button onclick="switchTab('all'); toggleDrawer(false)">📦 جميع المنتجات</button>
+    <button onclick="switchTab('wallet'); toggleDrawer(false)">💳 طرق الدفع والعملات</button>
+    <button onclick="switchTab('orders'); toggleDrawer(false)">🛒 سجل الطلبات</button>
+    <button onclick="switchTab('account'); toggleDrawer(false)">🛡️ الحساب والأمان</button>
+  </div>
+</div>
 
-  .brand-logo-wrap {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background: #09070f;
-    border: 1.5px solid rgba(233, 189, 101, 0.75);
-    box-shadow: 0 0 10px rgba(168, 85, 247, 0.45);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-  }
+<div class="overlay" id="order-modal" onclick="if(event.target===this) closeOrderModal()">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="modal-product-name">تأكيد الطلب</h3><button class="close-modal" onclick="closeOrderModal()">✕</button></div>
+    <p id="modal-product-price" style="margin:0 0 12px;color:#fff;font-weight:800;font-size:15px"></p>
+    <div class="field"><label for="order-account-id">معرف الحساب / رقم الهاتف / الـ ID</label><input type="text" id="order-account-id" placeholder="أدخل الـ ID أو الحساب المطلوب شحنه"></div>
+    <div class="field">
+      <label for="order-pay-method">طريقة الدفع</label>
+      <select id="order-pay-method">
+        <option value="الدولار الأمريكي (USD)">الدولار الأمريكي (USD)</option>
+        <option value="الليرة السورية (SYP)">الليرة السورية (SYP)</option>
+        <option value="USDT - BEP20">USDT - BEP20</option>
+        <option value="شام كاش">شام كاش</option>
+        <option value="سيريتل كاش">سيريتل كاش</option>
+      </select>
+    </div>
+    <button class="buy-btn" onclick="submitOrder()">تسجيل الطلب</button>
+  </div>
+</div>
 
-  .brand-logo-wrap img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
+<div class="overlay" id="info-modal" onclick="if(event.target===this) closeInfoModal()">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="info-title">معلومة</h3><button class="close-modal" onclick="closeInfoModal()">✕</button></div>
+    <p id="info-body" style="margin:0;color:#d1d8ea;font-size:14px;line-height:1.6"></p>
+  </div>
+</div>
 
-  .brand-name {
-    font-weight: 800;
-    font-size: 16px;
-    letter-spacing: 0.5px;
-    color: var(--gold);
-  }
+<div class="toast" id="toast"></div>
 
-  .top-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
+<script>
+const API_URL = 'https://aloqab-store.alylahsab.workers.dev/api/products';
+const CATEGORIES = [
+  { id: 'games', title: 'الألعاب', en: 'GAMES', keywords: /game|لعبة|ألعاب|العاب|pubg|free fire|ببجي|فري/, color: '#f59e0b', icon: 'gamepad' },
+  { id: 'apps', title: 'التطبيقات', en: 'CHAT APPS', keywords: /app|تطبيق|chat|دردش|bigo|تيك/, color: '#38bdf8', icon: 'chat' },
+  { id: 'balance', title: 'الأرصدة والعملات', en: 'BALANCE', keywords: /رصيد|أرصدة|syriatel|mtn|كاش|تحويل/, color: '#facc15', icon: 'balance' },
+  { id: 'accounts', title: 'حسابات جاهزة', en: 'ACCOUNTS', keywords: /حساب|account|gmail|icloud/, color: '#ef4444', icon: 'accounts' },
+  { id: 'social', title: 'السوشيال ميديا', en: 'SOCIAL MEDIA', keywords: /سوشيال|tiktok|insta|tele|متابع|رشق/, color: '#ec4899', icon: 'social' },
+  { id: 'cards', title: 'البطاقات', en: 'DIGITAL CARDS', keywords: /card|بطاق|itunes|google play|psn|razer/, color: '#3b82f6', icon: 'card' },
+  { id: 'tv', title: 'اشتراكات الشاشة', en: 'TV SUBSCRIPTIONS', keywords: /شاش|netflix|iptv|شاهد|osn|tv/, color: '#a855f7', icon: 'tv' },
+  { id: 'verify', title: 'توثيق الحسابات', en: 'ACTIVATION', keywords: /توثيق|تفعيل|blue|badge/, color: '#38bdf8', icon: 'verify' },
+  { id: 'software', title: 'أدوات السوفتوير', en: 'SOFTWARE', keywords: /سوفتوير|software|windows|office|dft/, color: '#f97316', icon: 'software' },
+  { id: 'server', title: 'خدمات السيرفر', en: 'SERVER SERVICE', keywords: /سيرفر|server|imei|unlock/, color: '#22c55e', icon: 'server' },
+  { id: 'vpn', title: 'قسم VPN', en: 'VPN', keywords: /vpn|بروكسي/, color: '#60a5fa', icon: 'vpn' },
+  { id: 'numbers', title: 'الأرقام', en: 'NUMBERS', keywords: /رقم|أرقام|number|واتساب|تلغرام/, color: '#10b981', icon: 'numbers' },
+  { id: 'design', title: 'برامج التصميم', en: 'DESIGN APPS', keywords: /تصميم|canva|photoshop|capcut|adobe/, color: '#06b6d4', icon: 'design' },
+  { id: 'ai', title: 'الذكاء الاصطناعي', en: 'AI APPS', keywords: /ذكاء|ai|chatgpt|gemini|claude|midjourney/, color: '#34d399', icon: 'ai' },
+  { id: 'adsl', title: 'مزودات Adsl', en: 'ADSL', keywords: /adsl|انترنت|نت|بوابة/, color: '#3b82f6', icon: 'adsl' },
+  { id: 'bills', title: 'خدمات الفواتير', en: 'BILLS PAYMENT', keywords: /فاتور|فواتير|bill|كهرباء|مياه/, color: '#eab308', icon: 'bills' },
+  { id: 'coins', title: 'العملات', en: 'COINS', keywords: /عملات|usdt|crypto|binance|coin/, color: '#14b8a6', icon: 'coins' }
+];
+let allProducts = [], isLoading = true, loadError = '', currentView = 'home', selectedCategory = null, orders = [], activeOrderProduct = null;
 
-  .icon-btn {
-    background: none;
-    border: none;
-    color: #fff;
-    cursor: pointer;
-    padding: 5px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    border-radius: 8px;
-  }
+function getIconSVG(type, color) {
+  const icons = {
+    gamepad: `<svg viewBox="0 0 64 64" fill="none"><rect x="8" y="20" width="48" height="26" rx="13" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="3"/><path d="M22 28v10M17 33h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="30" r="2.5" fill="#fff"/><circle cx="48" cy="35" r="2.5" fill="#fff"/></svg>`,
+    chat: `<svg viewBox="0 0 64 64" fill="none"><path d="M12 16h28a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H24l-8 7v-7h-4a6 6 0 0 1-6-6V22a6 6 0 0 1 6-6z" fill="${color}" fill-opacity="0.25" stroke="${color}" stroke-width="3"/><circle cx="21" cy="29" r="2.5" fill="#fff"/><circle cx="29" cy="29" r="2.5" fill="#fff"/><circle cx="37" cy="29" r="2.5" fill="#fff"/></svg>`,
+    balance: `<svg viewBox="0 0 64 64" fill="none"><circle cx="26" cy="32" r="14" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="3"/><circle cx="39" cy="32" r="14" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8" stroke-width="3"/><text x="26" y="37" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">$</text></svg>`,
+    accounts: `<svg viewBox="0 0 64 64" fill="none"><rect x="12" y="16" width="40" height="32" rx="6" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="3"/><path d="M12 20l20 14 20-14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`,
+    social: `<svg viewBox="0 0 64 64" fill="none"><circle cx="20" cy="32" r="7" fill="${color}" stroke="#fff" stroke-width="2"/><circle cx="44" cy="20" r="7" fill="#38bdf8" stroke="#fff" stroke-width="2"/><circle cx="44" cy="44" r="7" fill="#a855f7" stroke="#fff" stroke-width="2"/><path d="M26 29l12-6M26 35l12 6" stroke="#fff" stroke-width="2.5"/></svg>`,
+    card: `<svg viewBox="0 0 64 64" fill="none"><rect x="10" y="18" width="44" height="28" rx="5" fill="${color}" fill-opacity="0.26" stroke="${color}" stroke-width="3"/><line x1="10" y1="27" x2="54" y2="27" stroke="#fff" stroke-width="3"/><rect x="16" y="35" width="12" height="5" rx="2" fill="#e9bd65"/></svg>`,
+    tv: `<svg viewBox="0 0 64 64" fill="none"><rect x="10" y="16" width="44" height="28" rx="4" fill="${color}" fill-opacity="0.25" stroke="${color}" stroke-width="3"/><path d="M28 24l11 6-11 6V24z" fill="#fff"/><path d="M24 50h16" stroke="${color}" stroke-width="3" stroke-linecap="round"/></svg>`,
+    verify: `<svg viewBox="0 0 64 64" fill="none"><path d="M32 10l6 5 8-1 2 8 7 4-3 7 3 7-7 4-2 8-8-1-6 5-6-5-8 1-2-8-7-4 3-7-3-7 7-4 2-8 8 1 6-5z" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="2.5"/><path d="M24 32l6 6 11-12" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    software: `<svg viewBox="0 0 64 64" fill="none"><rect x="14" y="14" width="36" height="36" rx="8" fill="${color}" fill-opacity="0.24" stroke="${color}" stroke-width="3"/><path d="M25 26l-6 6 6 6M39 26l6 6-6 6M34 23l-4 18" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg>`,
+    server: `<svg viewBox="0 0 64 64" fill="none"><rect x="12" y="14" width="40" height="14" rx="4" fill="${color}" fill-opacity="0.26" stroke="${color}" stroke-width="3"/><rect x="12" y="34" width="40" height="14" rx="4" fill="${color}" fill-opacity="0.26" stroke="${color}" stroke-width="3"/><circle cx="20" cy="21" r="2.5" fill="#fff"/><circle cx="20" cy="41" r="2.5" fill="#fff"/></svg>`,
+    vpn: `<svg viewBox="0 0 64 64" fill="none"><path d="M32 10l18 7v14c0 11-7.6 20-18 23-10.4-3-18-12-18-23V17l18-7z" fill="${color}" fill-opacity="0.26" stroke="${color}" stroke-width="3"/><rect x="25" y="28" width="14" height="11" rx="2.5" fill="#fff"/><path d="M28 28v-3a4 4 0 0 1 8 0v3" stroke="#fff" stroke-width="2.5"/></svg>`,
+    numbers: `<svg viewBox="0 0 64 64" fill="none"><rect x="18" y="10" width="28" height="44" rx="6" fill="${color}" fill-opacity="0.25" stroke="${color}" stroke-width="3"/><circle cx="32" cy="46" r="2.5" fill="#fff"/><path d="M25 22h14M25 30h14" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg>`,
+    design: `<svg viewBox="0 0 64 64" fill="none"><path d="M16 44l6-18 18-14 8 8-14 18-18 6z" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="3"/><circle cx="42" cy="22" r="3" fill="#fff"/></svg>`,
+    ai: `<svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="16" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="3"/><path d="M32 18v28M18 32h28M22 22l20 20M42 22L22 42" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+    adsl: `<svg viewBox="0 0 64 64" fill="none"><path d="M14 28a26 26 0 0 1 36 0M21 35a16 16 0 0 1 22 0M28 42a6 6 0 0 1 8 0" stroke="${color}" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="49" r="3" fill="#fff"/></svg>`,
+    bills: `<svg viewBox="0 0 64 64" fill="none"><path d="M18 12h28v40l-7-4-7 4-7-4-7 4V12z" fill="${color}" fill-opacity="0.25" stroke="${color}" stroke-width="3"/><path d="M24 23h16M24 31h16M24 39h10" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg>`,
+    coins: `<svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="17" fill="${color}" fill-opacity="0.26" stroke="${color}" stroke-width="3"/><path d="M25 25h14M32 25v16" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>`
+  };
+  return icons[type] || icons.chat;
+}
 
-  .icon-btn:hover {
-    background: rgba(255, 255, 255, 0.12);
-  }
+function getProductsArray(data) {
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray(data.data)) return data.data;
+  if (data && Array.isArray(data.products)) return data.products;
+  if (data && data.data && Array.isArray(data.data.products)) return data.data.products;
+  return [];
+}
 
-  .notif-dot {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--gold);
+function mapProductToCategoryId(product) {
+  const text = `${product.category_name || ''} ${product.name || ''}`.toLowerCase();
+  for (const cat of CATEGORIES) {
+    if (cat.keywords.test(text)) return cat.id;
   }
+  return 'apps';
+}
 
-  .vip-badge {
-    background: rgba(255, 255, 255, 0.18);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 800;
-    padding: 2px 7px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-family: inherit;
+async function loadProducts() {
+  isLoading = true; loadError = '';
+  if (currentView !== 'home') render();
+  try {
+    const res = await fetch(API_URL);
+    if (!res.ok) throw new Error('err');
+    allProducts = getProductsArray(await res.json());
+    isLoading = false;
+  } catch (err) {
+    isLoading = false;
+    loadError = 'تعذر تحميل المنتجات حالياً. تأكد من الاتصال وحاول مجدداً.';
   }
+  if (currentView !== 'home') render();
+}
 
-  .balance-pill {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(11, 13, 19, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 999px;
-    padding: 3px 9px 3px 5px;
-    font-size: 12px;
-    font-weight: 700;
-    color: #fff;
-    cursor: pointer;
-    font-family: inherit;
-  }
+function escapeHTML(val) {
+  return String(val).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+}
 
-  .balance-plus {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #fff;
-    color: var(--primary-dark);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 800;
-    font-size: 14px;
-    line-height: 1;
-  }
+function formatPrice(rawPrice) {
+  const hasPrice = rawPrice !== null && rawPrice !== undefined && String(rawPrice).trim() !== '';
+  const num = hasPrice ? Number(rawPrice) : NaN;
+  return (Number.isFinite(num) && num >= 0) ? '$' + (num * 1.10).toFixed(2) : 'السعر غير متاح';
+}
 
-  .search-wrap {
-    padding: 12px 14px 8px;
-  }
+function renderCategoriesGrid() {
+  return `<div class="cat-grid">${CATEGORIES.map(cat => `<button class="cat-item" onclick="openCategory('${cat.id}')"><div class="cat-tile"><span class="tile-mini-logo">ALOQAB</span><div class="tile-icon">${getIconSVG(cat.icon, cat.color)}</div><span class="tile-en-tag">${cat.en}</span></div><span class="cat-label">${cat.title}</span></button>`).join('')}</div>`;
+}
 
-  .search-box {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: #13101d;
-    border: 1px solid #352552;
-    border-radius: 999px;
-    padding: 9px 16px;
-    transition: border-color 0.2s, box-shadow 0.2s;
-  }
+function renderProductCards(list) {
+  if (isLoading) return `<div class="state-box">جاري تحميل المنتجات...</div>`;
+  if (loadError) return `<div class="state-box"><div>${escapeHTML(loadError)}</div><button class="retry-btn" onclick="loadProducts()">إعادة المحاولة</button></div>`;
+  if (!list.length) return `<div class="state-box">لا توجد منتجات مطابقة في هذا القسم حالياً.</div>`;
+  return list.map(p => {
+    const priceText = formatPrice(p.price);
+    const available = p.available !== false && p.available !== 0 && p.available !== '0';
+    const catObj = CATEGORIES.find(c => c.id === mapProductToCategoryId(p)) || CATEGORIES[1];
+    return `<div class="product-card"><div><div style="width:42px;height:42px;margin:0 auto">${getIconSVG(catObj.icon, catObj.color)}</div><h3>${escapeHTML(p.name || 'منتج رقمي')}</h3><p class="product-cat">${escapeHTML(p.category_name || catObj.title)}</p></div><div><div class="product-price">${escapeHTML(priceText)}</div><button class="buy-btn" ${available ? '' : 'disabled'} data-name="${escapeHTML(p.name || 'المنتج')}" data-price="${escapeHTML(priceText)}" onclick="openOrderModal(this.dataset.name, this.dataset.price)">${available ? 'اطلب الشحن' : 'غير متوفر'}</button></div></div>`;
+  }).join('');
+}
 
-  .search-box:focus-within {
-    border-color: var(--gold);
-    box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.28);
+function render() {
+  const main = document.getElementById('main-content');
+  const query = document.getElementById('search-input').value.trim().toLowerCase();
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (query && (currentView === 'home' || currentView === 'category' || currentView === 'all')) {
+    const matched = allProducts.filter(p => String(p.name || '').toLowerCase().includes(query) || String(p.category_name || '').toLowerCase().includes(query));
+    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="clearSearch()">← رجوع</button><h2 class="view-title">نتائج البحث (${matched.length})</h2></div></div><div class="products-grid">${renderProductCards(matched)}</div>`;
+    return;
   }
+  if (currentView === 'home') { main.innerHTML = renderCategoriesGrid(); return; }
+  if (currentView === 'category' && selectedCategory) {
+    const cat = CATEGORIES.find(c => c.id === selectedCategory);
+    const filtered = allProducts.filter(p => mapProductToCategoryId(p) === selectedCategory);
+    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="goHome()">← الأقسام</button><h2 class="view-title">${cat ? cat.title : 'المنتجات'}</h2></div><button class="back-btn" onclick="switchTab('all')">عرض الكل</button></div><div class="products-grid">${renderProductCards(filtered)}</div>`;
+    return;
+  }
+  if (currentView === 'all') {
+    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="goHome()">← الأقسام</button><h2 class="view-title">جميع المنتجات</h2></div></div><div class="products-grid">${renderProductCards(allProducts)}</div>`;
+    return;
+  }
+  if (currentView === 'orders') {
+    document.getElementById('nav-orders').classList.add('active');
+    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="goHome()">← الرئيسية</button><h2 class="view-title">سجل الطلبات (${orders.length})</h2></div></div><div class="panel-card">${orders.length ? orders.map(o => `<div class="order-row"><div><strong>${escapeHTML(o.name)}</strong><div style="color:var(--muted);font-size:11px">الحساب: ${escapeHTML(o.account)} • ${escapeHTML(o.method)}</div></div><span style="color:var(--gold);font-weight:800">${escapeHTML(o.price)}</span></div>`).join('') : '<div style="text-align:center;color:var(--muted);padding:16px">لا توجد طلبات مسجلة في هذه الجلسة بعد.</div>'}</div>`;
+    return;
+  }
+  if (currentView === 'wallet') {
+    document.getElementById('nav-wallet').classList.add('active');
+    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="goHome()">← الرئيسية</button><h2 class="view-title">المحفظة وطرق الدفع</h2></div></div><div class="panel-card"><h3>الرصيد الحالي: <span style="color:#fff">$ 0.000</span></h3><div class="pay-grid"><div class="pay-item"><span>💵</span>الدولار الأمريكي</div><div class="pay-item"><span>🇸🇾</span>الليرة السورية</div><div class="pay-item"><span>₮</span>USDT - BEP20</div><div class="pay-item"><span>💳</span>شام كاش</div><div class="pay-item"><span>📱</span>سيريتل كاش</div><div class="pay-item"><span>🔒</span>طلبات آمنة</div></div></div>`;
+    return;
+  }
+  if (currentView === 'account') {
+    document.getElementById('nav-account').classList.add('active');
+    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="goHome()">← الرئيسية</button><h2 class="view-title">الحساب والأمان</h2></div></div><div class="panel-card"><h3>معلومات العضوية</h3><div class="order-row"><span>المتجر</span><strong>ALOQAB | متجر العقاب</strong></div><div class="order-row"><span>المستوى</span><strong style="color:var(--gold)">VIP1</strong></div><div class="order-row"><span>حالة الاتصال بالمنتجات</span><strong>${loadError ? 'غير متصل' : 'متصل'}</strong></div></div>`;
+  }
+}
 
-  .search-box input {
-    width: 100%;
-    background: none;
-    border: none;
-    outline: none;
-    color: #fff;
-    font-family: inherit;
-    font-size: 14px;
-  }
+function goHome() { currentView = 'home'; selectedCategory = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function openCategory(id) { selectedCategory = id; currentView = 'category'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function switchTab(view) { currentView = view; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function handleSearch() { const input = document.getElementById('search-input'); document.getElementById('clear-search').classList.toggle('visible', input.value.trim().length > 0); render(); }
+function clearSearch() { document.getElementById('search-input').value = ''; document.getElementById('clear-search').classList.remove('visible'); render(); }
+function toggleFab(force) { const menu = document.getElementById('fab-menu'); if (typeof force === 'boolean') menu.classList.toggle('open', force); else menu.classList.toggle('open'); }
+function toggleDrawer(open) { document.getElementById('side-drawer').classList.toggle('open', open); }
+function openOrderModal(name, price) { activeOrderProduct = { name, price }; document.getElementById('modal-product-name').textContent = name; document.getElementById('modal-product-price').textContent = 'السعر: ' + price; document.getElementById('order-account-id').value = ''; document.getElementById('order-modal').classList.add('open'); }
+function closeOrderModal() { document.getElementById('order-modal').classList.remove('open'); }
+function submitOrder() {
+  const account = document.getElementById('order-account-id').value.trim();
+  const method = document.getElementById('order-pay-method').value;
+  if (!account) { showToast('الرجاء إدخال معرف الحساب أو رقم الهاتف أولاً'); return; }
+  orders.unshift({ name: activeOrderProduct.name, price: activeOrderProduct.price, account, method });
+  const badge = document.getElementById('orders-badge'); badge.textContent = String(orders.length); badge.classList.add('visible');
+  closeOrderModal(); showToast('تم تسجيل الطلب بنجاح في سجل الطلبات');
+}
+function openInfoModal(title, body) { document.getElementById('info-title').textContent = title; document.getElementById('info-body').textContent = body; document.getElementById('info-modal').classList.add('open'); }
+function closeInfoModal() { document.getElementById('info-modal').classList.remove('open'); }
+function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2800); }
 
-  .search-box input::placeholder {
-    color: #7c8497;
-  }
-
-  .clear-search {
-    background: none;
-    border: none;
-    color: var(--muted);
-    cursor: pointer;
-    font-size: 16px;
-    padding: 0 4px;
-    display: none;
-  }
-
-  .clear-search.visible {
-    display: inline-block;
-  }
-
-  .content {
-    padding: 6px 14px 20px;
-  }
-
-  .cat-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px 10px;
-  }
-
-  .cat-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    color: #fff;
-    font-family: inherit;
-    text-align: center;
-    transition: transform 0.16s ease;
-  }
-
-  .cat-item:active {
-    transform: scale(0.96);
-  }
-
-  .cat-tile {
-    width: 100%;
-    aspect-ratio: 1 / 1;
-    border-radius: 14px;
-    position: relative;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid #3b2660;
-    background-color: #0d0917;
-    background-image:
-      linear-gradient(rgba(168, 85, 247, 0.14) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(168, 85, 247, 0.14) 1px, transparent 1px),
-      radial-gradient(circle at 50% 45%, rgba(140, 67, 255, 0.34), rgba(8, 7, 13, 0.96) 72%);
-    background-size: 16px 16px, 16px 16px, 100% 100%;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
-    transition: border-color 0.2s, box-shadow 0.2s;
-  }
-
-  .cat-item:hover .cat-tile {
-    border-color: var(--gold);
-    box-shadow: 0 6px 18px rgba(140, 67, 255, 0.38);
-  }
-
-  .tile-mini-logo {
-    position: absolute;
-    top: 7px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.8px;
-    color: rgba(233, 189, 101, 0.9);
-    background: rgba(11, 20, 42, 0.75);
-    padding: 1px 6px;
-    border-radius: 4px;
-    border: 1px solid rgba(233, 189, 101, 0.25);
-  }
-
-  .tile-icon {
-    width: 50%;
-    height: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-top: 4px;
-    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
-  }
-
-  .tile-icon svg {
-    width: 100%;
-    height: 100%;
-  }
-
-  .tile-en-tag {
-    position: absolute;
-    bottom: 7px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(6, 10, 22, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #e2e8f0;
-    font-size: 8.5px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    padding: 2px 7px;
-    border-radius: 5px;
-    white-space: nowrap;
-    max-width: 90%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .cat-label {
-    margin-top: 6px;
-    font-size: 12px;
-    font-weight: 700;
-    color: #eef2ff;
-    line-height: 1.3;
-  }
+render();
+loadProducts();
+</script>
+</body>
+</html>
