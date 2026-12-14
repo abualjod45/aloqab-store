@@ -15,16 +15,12 @@
   --muted:#aaa2b4;
 }
 *{box-sizing:border-box}
-body{
-  margin:0;background:var(--bg);color:white;
-  font-family:'Cairo',sans-serif;
-}
+body{margin:0;background:var(--bg);color:white;font-family:'Cairo',sans-serif}
 header{
   background:linear-gradient(120deg,#08070c,#21132d,#08070c);
-  border-bottom:1px solid #624323;
-  padding:14px 5%;
+  border-bottom:1px solid #624323;padding:14px 5%;
   display:flex;align-items:center;justify-content:space-between;
-  position:sticky;top:0;z-index:10;
+  position:sticky;top:0;z-index:10
 }
 .brand{display:flex;align-items:center;gap:12px}
 .brand img{width:54px;height:54px;object-fit:contain}
@@ -34,75 +30,65 @@ nav{display:flex;gap:18px;align-items:center}
 nav a{color:white;text-decoration:none;font-size:14px}
 nav a:hover{color:var(--gold)}
 .hero{
-  min-height:430px;padding:55px 20px;
-  display:flex;align-items:center;justify-content:center;
-  text-align:center;
-  background:
-  radial-gradient(ellipse at center,#38205266,transparent 65%),
-  linear-gradient(#08070c,#120c19);
+  min-height:430px;padding:55px 20px;display:flex;
+  align-items:center;justify-content:center;text-align:center;
+  background:radial-gradient(ellipse at center,#38205266,transparent 65%),
+  linear-gradient(#08070c,#120c19)
 }
 .hero img{width:170px;height:170px;object-fit:contain;filter:drop-shadow(0 0 22px #a65cff)}
 .hero h1{font-size:42px;margin:10px 0;color:var(--gold)}
 .hero p{color:#d0c6d8;margin:8px}
 .hero button,.buy{
   background:linear-gradient(120deg,#f2cf81,#a8752e);
-  border:0;color:#170e08;padding:12px 28px;
-  border-radius:9px;font-family:inherit;font-weight:800;
-  cursor:pointer;margin-top:20px;
+  border:0;color:#170e08;padding:12px 28px;border-radius:9px;
+  font-family:inherit;font-weight:800;cursor:pointer;margin-top:20px
 }
 section{padding:35px 5%}
 .section-title{
   color:var(--gold);font-size:24px;
   border-right:4px solid var(--purple);
-  padding-right:12px;margin-bottom:22px;
+  padding-right:12px;margin-bottom:22px
 }
-.categories{
-  display:grid;grid-template-columns:repeat(4,1fr);gap:12px;
-}
+.categories{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .category{
   background:var(--panel);border:1px solid #392c45;
   padding:17px 8px;border-radius:12px;text-align:center;
-  cursor:pointer;color:white;font-family:inherit;
+  cursor:pointer;color:white;font-family:inherit
 }
-.category.active,.category:hover{
-  border-color:var(--gold);background:#24192d;
+.category.active,.category:hover{border-color:var(--gold);background:#24192d}
+.search-box{margin-bottom:28px}
+.search-box input{
+  width:100%;padding:15px 18px;border-radius:12px;
+  border:1px solid #624323;background:#15121c;color:white;
+  font-family:inherit;font-size:15px;outline:none
 }
-.products{
-  display:grid;grid-template-columns:repeat(3,1fr);gap:16px;
-}
+.search-box input:focus{border-color:var(--gold);box-shadow:0 0 10px #8c43ff55}
+.search-box input::placeholder{color:var(--muted)}
+.product-section{margin-bottom:38px}
+.products{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .product{
   background:linear-gradient(145deg,#1b1622,#100e15);
   border:1px solid #392b44;border-radius:14px;
-  padding:20px;text-align:center;
+  padding:20px;text-align:center
 }
 .product .symbol{font-size:37px}
 .product h3{color:var(--gold);margin:10px 0 4px}
 .product p{color:var(--muted);font-size:13px}
-.product .price{
-  color:#fff;font-size:19px;font-weight:800;
-  margin:12px 0;
-}
+.product .price{color:#fff;font-size:19px;font-weight:800;margin:12px 0}
 .product .buy{margin-top:8px;width:100%}
-.product .buy:disabled{
-  opacity:.45;cursor:not-allowed;
+.product .buy:disabled{opacity:.45;cursor:not-allowed}
+.empty{
+  color:var(--muted);text-align:center;padding:22px;
+  background:#15121c;border:1px dashed #392b44;
+  border-radius:12px;grid-column:1/-1
 }
-.info-grid{
-  display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
-}
+.info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .info{
   background:var(--panel);border:1px solid #38283e;
-  border-radius:12px;padding:17px;text-align:center;
+  border-radius:12px;padding:17px;text-align:center
 }
 .info strong{color:var(--gold)}
-.status{
-  color:var(--muted);text-align:center;
-  padding:20px;grid-column:1/-1;
-}
-footer{
-  text-align:center;padding:30px 15px;
-  border-top:1px solid #453324;color:var(--muted);
-  font-size:13px;
-}
+footer{text-align:center;padding:30px 15px;border-top:1px solid #453324;color:var(--muted);font-size:13px}
 footer b{color:var(--gold)}
 @media(max-width:650px){
   nav{gap:9px}nav a{font-size:11px}
@@ -112,6 +98,7 @@ footer b{color:var(--gold)}
   .info-grid{grid-template-columns:1fr}
   .hero h1{font-size:32px}
   .hero img{width:135px;height:135px}
+  .product{padding:13px 9px}
 }
 </style>
 </head>
@@ -157,8 +144,26 @@ footer b{color:var(--gold)}
 
 <section id="products">
   <h2 class="section-title">منتجاتنا</h2>
-  <div class="products" id="products-list">
-    <p class="status">جارٍ تحميل المنتجات...</p>
+
+  <div class="search-box">
+    <input type="search" id="product-search"
+      placeholder="🔍 ابحث عن تطبيق أو لعبة أو بطاقة..."
+      oninput="searchProducts()">
+  </div>
+
+  <div id="apps-section" class="product-section">
+    <h2 class="section-title">📱 التطبيقات</h2>
+    <div class="products" id="apps-list"></div>
+  </div>
+
+  <div id="games-section" class="product-section">
+    <h2 class="section-title">🎮 الألعاب</h2>
+    <div class="products" id="games-list"></div>
+  </div>
+
+  <div id="cards-section" class="product-section">
+    <h2 class="section-title">💳 البطاقات الرقمية</h2>
+    <div class="products" id="cards-list"></div>
   </div>
 </section>
 
@@ -183,6 +188,7 @@ footer b{color:var(--gold)}
 <script>
 const API_URL = 'https://aloqab-store.alylahsab.workers.dev/api/products';
 let allProducts = [];
+let currentCategory = 'all';
 
 function getCategory(product) {
   const name = String(product.category_name || '').toLowerCase();
@@ -204,73 +210,110 @@ function getProducts(data) {
   if (Array.isArray(data)) return data;
   if (data && Array.isArray(data.data)) return data.data;
   if (data && Array.isArray(data.products)) return data.products;
-  if (data && data.data && Array.isArray(data.data.products)) {
-    return data.data.products;
-  }
+  if (data && data.data && Array.isArray(data.data.products)) return data.data.products;
   return [];
 }
 
 async function loadProducts() {
-  const container = document.getElementById('products-list');
-
   try {
     const response = await fetch(API_URL);
-
-    if (!response.ok) {
-      throw new Error('تعذر الاتصال بخدمة المنتجات');
-    }
+    if (!response.ok) throw new Error('تعذر الاتصال بخدمة المنتجات');
 
     const data = await response.json();
     allProducts = getProducts(data);
 
     if (!allProducts.length) {
-      container.innerHTML =
-        '<p class="status">لم يتم العثور على منتجات.</p>';
+      showEmptyAll('لم يتم العثور على منتجات.');
       return;
     }
 
-    renderProducts(allProducts);
+    renderProducts();
 
   } catch (error) {
     console.error(error);
-    container.innerHTML =
-      '<p class="status">تعذر تحميل المنتجات حالياً. حاول مرة أخرى لاحقاً.</p>';
+    showEmptyAll('تعذر تحميل المنتجات حالياً. حاول مرة أخرى لاحقاً.');
   }
 }
 
-function renderProducts(products) {
-  const container = document.getElementById('products-list');
+function showEmptyAll(message) {
+  ['apps-list','games-list','cards-list'].forEach(id => {
+    document.getElementById(id).innerHTML =
+      `<p class="empty">${message}</p>`;
+  });
+}
+
+function makeProductCard(product) {
+  const category = getCategory(product);
+  const price = Number(product.price);
+  const validPrice = Number.isFinite(price) && price >= 0;
+  const sellingPrice = validPrice ? price * 1.12 : null;
+
+  const available = product.available !== false &&
+                    product.available !== 0 &&
+                    product.available !== '0';
+
+  return `
+    <div class="product">
+      <div class="symbol">${getSymbol(category)}</div>
+      <h3>${escapeHTML(product.name || 'منتج')}</h3>
+      <p>${escapeHTML(product.category_name || 'منتج رقمي')}</p>
+      <div class="price">
+        ${sellingPrice !== null ? '$' + sellingPrice.toFixed(2) : 'السعر غير متاح'}
+      </div>
+      <button class="buy" ${available ? '' : 'disabled'}
+        onclick="order('${escapeJS(product.name || 'المنتج')}')">
+        ${available ? 'اطلب الشحن' : 'غير متوفر حالياً'}
+      </button>
+    </div>
+  `;
+}
+
+function renderSection(category, products) {
+  const list = document.getElementById(category + '-list');
 
   if (!products.length) {
-    container.innerHTML =
-      '<p class="status">لا توجد منتجات في هذا القسم حالياً.</p>';
+    list.innerHTML = '<p class="empty">لا توجد منتجات في هذا القسم حالياً.</p>';
     return;
   }
 
-  container.innerHTML = products.map(product => {
-    const category = getCategory(product);
-    const price = Number(product.price);
-    const validPrice = Number.isFinite(price) && price >= 0;
-    const sellingPrice = validPrice ? price * 1.12 : null;
-    const available = product.available !== false &&
-                      product.available !== 0 &&
-                      product.available !== '0';
+  list.innerHTML = products.map(makeProductCard).join('');
+}
 
-    return `
-      <div class="product" data-category="${category}">
-        <div class="symbol">${getSymbol(category)}</div>
-        <h3>${escapeHTML(product.name || 'منتج')}</h3>
-        <p>${escapeHTML(product.category_name || 'منتج رقمي')}</p>
-        <div class="price">
-          ${sellingPrice !== null ? '$' + sellingPrice.toFixed(2) : 'السعر غير متاح'}
-        </div>
-        <button class="buy" ${available ? '' : 'disabled'}
-          onclick="order('${escapeJS(product.name || 'المنتج')}')">
-          ${available ? 'اطلب الشحن' : 'غير متوفر حالياً'}
-        </button>
-      </div>
-    `;
-  }).join('');
+function renderProducts() {
+  const query = document.getElementById('product-search')
+    .value.trim().toLowerCase();
+
+  let products = allProducts.filter(product => {
+    const name = String(product.name || '').toLowerCase();
+    const categoryName = String(product.category_name || '').toLowerCase();
+
+    const matchesSearch = name.includes(query) || categoryName.includes(query);
+    const matchesCategory = currentCategory === 'all' ||
+                            getCategory(product) === currentCategory;
+
+    return matchesSearch && matchesCategory;
+  });
+
+  const apps = products.filter(p => getCategory(p) === 'apps');
+  const games = products.filter(p => getCategory(p) === 'games');
+  const cards = products.filter(p => getCategory(p) === 'cards');
+
+  renderSection('apps', apps);
+  renderSection('games', games);
+  renderSection('cards', cards);
+
+  document.getElementById('apps-section').style.display =
+    currentCategory === 'all' || currentCategory === 'apps' ? '' : 'none';
+
+  document.getElementById('games-section').style.display =
+    currentCategory === 'all' || currentCategory === 'games' ? '' : 'none';
+
+  document.getElementById('cards-section').style.display =
+    currentCategory === 'all' || currentCategory === 'cards' ? '' : 'none';
+}
+
+function searchProducts() {
+  renderProducts();
 }
 
 function escapeHTML(value) {
@@ -293,12 +336,8 @@ function filter(category, button) {
   });
 
   button.classList.add('active');
-
-  const filtered = category === 'all'
-    ? allProducts
-    : allProducts.filter(product => getCategory(product) === category);
-
-  renderProducts(filtered);
+  currentCategory = category;
+  renderProducts();
 }
 
 function order(product) {
