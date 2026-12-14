@@ -223,8 +223,7 @@ const API_URL = 'https://aloqab-store.alylahsab.workers.dev/api/products';
 const CONTENT_URL = 'https://aloqab-store.alylahsab.workers.dev/api/content';
 const MARKUP = 1.20;
 
-/* صور حقيقية لتطبيقات محددة (اختياري): اكتب اسم التطبيق بأحرف كبيرة ورابط الصورة
-   مثال:  'BIGO LIVE': 'https://موقعك.com/images/bigo.png',  */
+/* صور مخصصة اختيارية للتطبيقات */
 const PRODUCT_IMAGES = {
 };
 
@@ -354,35 +353,140 @@ function formatPrice(p) {
 function getParamLabel(p) {
   return Array.isArray(p.params) && p.params.length ? p.params.join(' / ') : '';
 }
-
-/* ===== صور وأيقونات المنتجات ===== */
+  /* ===== صور وأيقونات المنتجات ===== */
 const IMG_BASE = 'https://api.tartousi-store1.com';
-function getProductImage(p) {
-  const custom = PRODUCT_IMAGES[String(p.name || '').trim().toUpperCase()];
-  const src = custom ?? p.image ?? p.image_url ?? p.img ?? p.icon ?? p.logo ?? p.thumbnail ?? p.photo ?? p.picture;
+
+/* نطاقات التطبيقات المعروفة لاستخراج أيقوناتها */
+const AUTO_ICON_DOMAINS = {
+  'tiktok': 'tiktok.com',
+  'تيك توك': 'tiktok.com',
+  'pubg': 'pubgmobile.com',
+  'ببجي': 'pubgmobile.com',
+  'free fire': 'ff.garena.com',
+  'فري فاير': 'ff.garena.com',
+  'bigo': 'bigo.tv',
+  'بيجو': 'bigo.tv',
+  'instagram': 'instagram.com',
+  'انستغرام': 'instagram.com',
+  'انستجرام': 'instagram.com',
+  'telegram': 'telegram.org',
+  'تلغرام': 'telegram.org',
+  'تيليجرام': 'telegram.org',
+  'whatsapp': 'whatsapp.com',
+  'واتساب': 'whatsapp.com',
+  'facebook': 'facebook.com',
+  'فيسبوك': 'facebook.com',
+  'youtube': 'youtube.com',
+  'يوتيوب': 'youtube.com',
+  'snapchat': 'snapchat.com',
+  'سناب': 'snapchat.com',
+  'netflix': 'netflix.com',
+  'نتفلكس': 'netflix.com',
+  'شاهد': 'shahid.mbc.net',
+  'canva': 'canva.com',
+  'كانفا': 'canva.com',
+  'capcut': 'capcut.com',
+  'كاب كت': 'capcut.com',
+  'chatgpt': 'chatgpt.com',
+  'openai': 'openai.com',
+  'جيميني': 'gemini.google.com',
+  'gemini': 'gemini.google.com',
+  'discord': 'discord.com',
+  'ديسكورد': 'discord.com',
+  'binance': 'binance.com',
+  'باينانس': 'binance.com',
+  'google play': 'play.google.com',
+  'جوجل بلاي': 'play.google.com',
+  'itunes': 'apple.com',
+  'آيتونز': 'apple.com',
+  'apple': 'apple.com',
+  'ابل': 'apple.com'
+};
+
+/* يحاول معرفة التطبيق من اسم المنتج */
+function getKnownAppDomain(productName) {
+  const name = String(productName || '').toLowerCase().trim();
+
+  for (const [keyword, domain] of Object.entries(AUTO_ICON_DOMAINS)) {
+    if (name.includes(keyword.toLowerCase())) return domain;
+  }
+
+  return '';
+}
+
+/* تحويل مسار صورة API إلى رابط كامل */
+function normalizeProductImage(src) {
   if (!src || typeof src !== 'string') return '';
+
+  src = src.trim();
+
   if (/^https?:\/\//i.test(src) || src.startsWith('data:')) return src;
   if (src.startsWith('//')) return 'https:' + src;
+
   return IMG_BASE + (src.startsWith('/') ? '' : '/') + src;
 }
+
+/* أولوية الصور:
+   1- الصورة المخصصة
+   2- الصورة القادمة من API
+   3- أيقونة التطبيق المعروفة
+*/
+function getProductImage(p) {
+  const productName = String(p.name || '').trim().toUpperCase();
+
+  const custom = PRODUCT_IMAGES[productName];
+  if (custom) return normalizeProductImage(custom);
+
+  const apiImage =
+    p.image ||
+    p.image_url ||
+    p.img ||
+    p.icon ||
+    p.logo ||
+    p.thumbnail ||
+    p.photo ||
+    p.picture;
+
+  if (typeof apiImage === 'string' && apiImage.trim()) {
+    return normalizeProductImage(apiImage);
+  }
+
+  const domain = getKnownAppDomain(p.name);
+
+  if (domain) {
+    return 'https://www.google.com/s2/favicons?domain=' +
+      encodeURIComponent(domain) + '&sz=128';
+  }
+
+  return '';
+}
+
 function nameHue(str) {
   let h = 0;
   for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return h % 360;
 }
+
 function nameInitials(name) {
   const words = String(name || '?').trim().split(/\s+/);
   const t = words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2);
   return t.toUpperCase();
 }
+
 function productImageHTML(p, catObj) {
   const src = getProductImage(p);
-  const img = src ? `<img src="${escapeHTML(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : '';
+
+  const img = src
+    ? `<img src="${escapeHTML(src)}" alt="${escapeHTML(p.name || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
+    : '';
+
   const isAmount = p.product_type === 'amount' || (getMinQty(p) > 1);
+
   if (isAmount) {
     const h = nameHue(p.name);
     return `<div class="product-img" style="background:linear-gradient(135deg,hsl(${h} 70% 46%),hsl(${(h + 40) % 360} 70% 26%))"><span class="avatar-text">${escapeHTML(nameInitials(p.name))}</span>${img}</div>`;
   }
+
   return `<div class="product-img">${getIconSVG(catObj.icon, catObj.color)}${img}</div>`;
 }
 
@@ -413,39 +517,45 @@ function render() {
   const main = document.getElementById('main-content');
   const query = document.getElementById('search-input').value.trim().toLowerCase();
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+
   if (query && (currentView === 'home' || currentView === 'category' || currentView === 'all')) {
     const matched = allProducts.filter(p => String(p.name || '').toLowerCase().includes(query) || String(p.category_name || '').toLowerCase().includes(query));
     main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="clearSearch()">← رجوع</button><h2 class="view-title">نتائج البحث (${matched.length})</h2></div></div><div class="products-grid">${renderProductCards(matched)}</div>`;
     return;
   }
+
   if (currentView === 'home') { main.innerHTML = renderCategoriesGrid(); return; }
+
   if (currentView === 'category' && selectedCategory) {
     const cat = CATEGORIES.find(c => c.id === selectedCategory);
     const filtered = allProducts.filter(p => mapProductToCategoryId(p) === selectedCategory);
     main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="goHome()">← الأقسام</button><h2 class="view-title">${cat ? cat.title : 'المنتجات'}</h2></div><button class="back-btn" onclick="switchTab('all')">عرض الكل</button></div><div class="products-grid">${renderProductCards(filtered)}</div>`;
     return;
   }
+
   if (currentView === 'all') {
     main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="goHome()">← الأقسام</button><h2 class="view-title">جميع المنتجات</h2></div></div><div class="products-grid">${renderProductCards(allProducts)}</div>`;
     return;
   }
+
   if (currentView === 'orders') {
     document.getElementById('nav-orders').classList.add('active');
     main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="goHome()">← الرئيسية</button><h2 class="view-title">سجل الطلبات (${orders.length})</h2></div></div><div class="panel-card">${orders.length ? orders.map(o => `<div class="order-row"><div><strong>${escapeHTML(o.name)}</strong><div style="color:var(--muted);font-size:11px">الحساب: ${escapeHTML(o.account)} • الكمية: ${escapeHTML(o.qty)} • ${escapeHTML(o.method)}</div></div><span style="color:var(--gold);font-weight:800">${escapeHTML(o.price)}</span></div>`).join('') : '<div style="text-align:center;color:var(--muted);padding:16px">لا توجد طلبات مسجلة في هذه الجلسة بعد.</div>'}</div>`;
     return;
   }
+
   if (currentView === 'wallet') {
     document.getElementById('nav-wallet').classList.add('active');
     main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="goHome()">← الرئيسية</button><h2 class="view-title">المحفظة وطرق الدفع</h2></div></div><div class="panel-card"><h3>الرصيد الحالي: <span style="color:#fff">$ 0.000</span></h3><div class="pay-grid"><div class="pay-item"><span>💵</span>الدولار الأمريكي</div><div class="pay-item"><span>🇸🇾</span>الليرة السورية</div><div class="pay-item"><span>₮</span>USDT - BEP20</div><div class="pay-item"><span>💳</span>شام كاش</div><div class="pay-item"><span>📱</span>سيريتل كاش</div><div class="pay-item"><span>🔒</span>طلبات آمنة</div></div></div>`;
     return;
   }
+
   if (currentView === 'account') {
     document.getElementById('nav-account').classList.add('active');
     main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="goHome()">← الرئيسية</button><h2 class="view-title">الحساب والأمان</h2></div></div><div class="panel-card"><h3>معلومات العضوية</h3><div class="order-row"><span>المتجر</span><strong>ALOQAB | متجر العقاب</strong></div><div class="order-row"><span>المستوى</span><strong style="color:var(--gold)">VIP1</strong></div><div class="order-row"><span>حالة الاتصال بالمنتجات</span><strong>${loadError ? 'غير متصل' : 'متصل'}</strong></div></div>`;
   }
 }
-
-function goHome() { currentView = 'home'; selectedCategory = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function goHome() { currentView = 'home'; selectedCategory = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 function openCategory(id) { selectedCategory = id; currentView = 'category'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 function switchTab(view) { currentView = view; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 function handleSearch() { const input = document.getElementById('search-input'); document.getElementById('clear-search').classList.toggle('visible', input.value.trim().length > 0); render(); }
@@ -472,6 +582,7 @@ function openOrderModal(name, unit, min, max, param) {
   updateTotal();
   document.getElementById('order-modal').classList.add('open');
 }
+
 function updateTotal() {
   const p = activeOrderProduct;
   if (!p) return;
@@ -482,22 +593,64 @@ function updateTotal() {
   p.total = p.unit * q;
   document.getElementById('modal-product-price').textContent = 'الإجمالي: ' + money(p.total);
 }
+
 function closeOrderModal() { document.getElementById('order-modal').classList.remove('open'); }
+
 function submitOrder() {
   const account = document.getElementById('order-account-id').value.trim();
   const method = document.getElementById('order-pay-method').value;
-  if (!account) { showToast('الرجاء إدخال البيانات المطلوبة أولاً'); return; }
+
+  if (!account) {
+    showToast('الرجاء إدخال البيانات المطلوبة أولاً');
+    return;
+  }
+
   const qtyVal = Number(document.getElementById('order-qty').value) || 0;
-  if (qtyVal < activeOrderProduct.min) { showToast('الكمية أقل من الحد الأدنى (' + activeOrderProduct.min + ')'); return; }
-  if (activeOrderProduct.max && qtyVal > activeOrderProduct.max) { showToast('الكمية أكبر من الحد الأعلى (' + activeOrderProduct.max + ')'); return; }
+
+  if (qtyVal < activeOrderProduct.min) {
+    showToast('الكمية أقل من الحد الأدنى (' + activeOrderProduct.min + ')');
+    return;
+  }
+
+  if (activeOrderProduct.max && qtyVal > activeOrderProduct.max) {
+    showToast('الكمية أكبر من الحد الأعلى (' + activeOrderProduct.max + ')');
+    return;
+  }
+
   updateTotal();
-  orders.unshift({ name: activeOrderProduct.name, price: money(activeOrderProduct.total), qty: activeOrderProduct.qty, account, method });
-  const badge = document.getElementById('orders-badge'); badge.textContent = String(orders.length); badge.classList.add('visible');
-  closeOrderModal(); showToast('تم تسجيل الطلب بنجاح في سجل الطلبات');
+
+  orders.unshift({
+    name: activeOrderProduct.name,
+    price: money(activeOrderProduct.total),
+    qty: activeOrderProduct.qty,
+    account,
+    method
+  });
+
+  const badge = document.getElementById('orders-badge');
+  badge.textContent = String(orders.length);
+  badge.classList.add('visible');
+
+  closeOrderModal();
+  showToast('تم تسجيل الطلب بنجاح في سجل الطلبات');
 }
-function openInfoModal(title, body) { document.getElementById('info-title').textContent = title; document.getElementById('info-body').textContent = body; document.getElementById('info-modal').classList.add('open'); }
-function closeInfoModal() { document.getElementById('info-modal').classList.remove('open'); }
-function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2800); }
+
+function openInfoModal(title, body) {
+  document.getElementById('info-title').textContent = title;
+  document.getElementById('info-body').textContent = body;
+  document.getElementById('info-modal').classList.add('open');
+}
+
+function closeInfoModal() {
+  document.getElementById('info-modal').classList.remove('open');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
 
 render();
 loadProducts();
