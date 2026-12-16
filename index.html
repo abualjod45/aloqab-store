@@ -316,8 +316,14 @@ async function loadProducts() {
   if (state.view === 'home') render();
   loadCategories();
 }
+// ترتيب الأقسام بالصفحة الرئيسية: الألعاب أولاً ثم التطبيقات، والباقي بترتيب المزود (الصور مربوطة برقم القسم فما بتتأثر)
+const CAT_FIRST = [/ألعاب|games/i, /تطبيقات|apps/i];
+function sortCats(list) {
+  const rank = (c) => { const i = CAT_FIRST.findIndex(r => r.test(c.name)); return i < 0 ? 999 : i; };
+  return list.map((c, i) => ({ c, i })).sort((x, y) => (rank(x.c) - rank(y.c)) || (x.i - y.i)).map(x => x.c);
+}
 async function loadCategories() {
-  try { state.browse.cats = (await api('/api/categories')).categories || []; }
+  try { state.browse.cats = sortCats((await api('/api/categories')).categories || []); }
   catch (e) { state.browse.cats = []; }
   if (state.view === 'home') renderGrid();
 }
