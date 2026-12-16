@@ -39,6 +39,21 @@
   .bad-btn { background:var(--bad); color:#190606; border:none; border-radius:8px; padding:7px 12px; font-family:inherit; font-weight:800; font-size:12px; cursor:pointer; }
   .app-logo { position:relative; width:84px; height:84px; margin:0 auto; border-radius:20px; overflow:hidden; border:1px solid #3b2660; background:radial-gradient(circle at 30% 25%,#ff7ac8,#7c3aed 60%,#2a0f55); display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(124,58,237,.35); }
   .app-logo svg { width:100%; height:100%; }
+  .app-logo .ini { font-weight:800; font-size:34px; color:#fff; font-family:'Cairo',sans-serif; }
+  .toolbar { margin-bottom:12px; }
+  .cats-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px 10px; }
+  .cat-tile { background:none; border:none; color:#fff; font-family:inherit; cursor:pointer; padding:0; text-align:center; }
+  .cat-img { width:100%; aspect-ratio:1/1; border-radius:14px; overflow:hidden; background:linear-gradient(145deg,#1b2347,#0d1226); border:1px solid #2a3560; display:flex; align-items:center; justify-content:center; }
+  .cat-img img { width:100%; height:100%; object-fit:cover; display:block; }
+  .cat-img .ini { font-size:30px; font-weight:800; color:var(--gold); }
+  .cat-name { display:block; margin-top:7px; font-size:12px; font-weight:700; line-height:1.3; }
+  .crumb { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .crumb:empty { display:none; }
+  .crumb h3 { margin:0; font-size:15px; color:var(--gold); }
+  .sub-title { font-size:13px; color:var(--muted); margin:14px 0 8px; font-weight:700; }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding:8px 0 4px; }
+  .chip { flex:0 0 auto; background:var(--surface); border:1px solid var(--border); color:#fff; border-radius:999px; padding:6px 14px; font-family:inherit; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .chip.sel { border-color:var(--gold); color:var(--gold); }
   .app-logo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#0d0917; }
   .state-box { grid-column:1/-1; background:var(--surface); border:1px dashed #2d3c66; border-radius:14px; padding:26px 16px; text-align:center; color:var(--muted); font-size:14px; }
   .retry-btn { margin-top:10px; background:var(--primary); color:#fff; border:none; border-radius:8px; padding:7px 16px; font-family:inherit; font-weight:700; cursor:pointer; }
@@ -52,7 +67,7 @@
   .row:last-child { border-bottom:none; }
   .sub { color:var(--muted); font-size:11px; margin-top:2px; }
   .badge { font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; white-space:nowrap; }
-  .b-pending { background:rgba(233,189,101,.18); color:var(--gold); }
+  .b-pending,.b-processing { background:rgba(233,189,101,.18); color:var(--gold); }
   .b-approved,.b-completed { background:rgba(52,211,153,.18); color:var(--ok); }
   .b-rejected,.b-refunded { background:rgba(248,113,113,.18); color:var(--bad); }
   .notice { background:#1a1530; border:1px solid #3b2660; border-radius:12px; padding:12px; font-size:13px; line-height:1.8; margin-top:10px; }
@@ -197,7 +212,7 @@ const API = 'https://aloqab-store.alylahsab.workers.dev';
 // ضع هنا مسار صورة تطبيق Ti.Live بعد رفعها بجانب الملف (مثال: './tilive.png')
 const TILIVE_IMAGE = './tilive.png';
 
-const state = { token: '', me: null, config: null, products: [], productsLoading: true, productsError: '', rate: null, deposits: [], orders: [], view: 'home', depMethod: 'sham_usd', lastDeposit: null, admin: { deposits: [], orders: [] } };
+const state = { token: '', me: null, config: null, products: [], productsLoading: true, productsError: '', rate: null, cat: '', q: '', browse: { cats: null, stack: [], cur: null, loading: false }, deposits: [], orders: [], view: 'home', depMethod: 'sham_usd', lastDeposit: null, admin: { deposits: [], orders: [], rate: null } };
 let activeOrder = null;
 let submitting = false;
 
@@ -207,7 +222,13 @@ function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 function money(n) { n = Number(n) || 0; return '$' + (n > 0 && n < 0.01 ? n.toFixed(5) : n.toFixed(2)); }
 function fmtDate(ms) { try { return new Date(Number(ms)).toLocaleString('ar-SY', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return ''; } }
 function showToast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(showToast._t); showToast._t = setTimeout(() => t.classList.remove('show'), 3200); }
-const STATUS = { pending: 'قيد المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوض', completed: 'مكتمل', refunded: 'مسترد' };
+const STATUS = { pending: 'قيد المراجعة', processing: 'قيد التنفيذ', approved: 'تمت الموافقة', rejected: 'مرفوض', completed: 'مكتمل', refunded: 'مسترد' };
+function orderReply(o) {
+  if (!o.reply) return '';
+  let t = o.reply;
+  try { t = JSON.parse(o.reply); t = JSON.stringify(t).replace(/[\[\]{}"]|replay:?/g, ' ').replace(/\s+/g, ' ').trim(); } catch (e) {}
+  return t ? `<div class="sub" style="color:var(--ok);word-break:break-all">النتيجة: ${esc(t)}</div>` : '';
+}
 function badge(s) { return `<span class="badge b-${esc(s)}">${esc(STATUS[s] || s)}</span>`; }
 function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 function lsSet(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }
@@ -289,6 +310,40 @@ async function loadProducts() {
   catch (e) { state.productsError = e.message || 'تعذر تحميل المنتجات'; }
   state.productsLoading = false;
   if (state.view === 'home') render();
+  loadCategories();
+}
+async function loadCategories() {
+  try { state.browse.cats = (await api('/api/categories')).categories || []; }
+  catch (e) { state.browse.cats = []; }
+  if (state.view === 'home') renderGrid();
+}
+function localCats() {
+  return Array.from(new Set(state.products.map(p => p.category).filter(Boolean))).map(n => ({ id: 'n:' + n, name: n, image: '' }));
+}
+async function openCategory(id, name) {
+  const b = state.browse;
+  b.stack.push({ id, name }); b.cur = null; b.loading = true; renderGrid();
+  window.scrollTo({ top: 0 });
+  let cur = { categories: [], products: [] };
+  if (String(id).startsWith('n:')) {
+    cur.products = state.products.filter(p => p.category === name);
+  } else {
+    try { cur = await api('/api/category?id=' + encodeURIComponent(id)); } catch (e) { showToast(e.message); }
+    if (!(cur.products || []).length && !(cur.categories || []).length) {
+      cur.products = state.products.filter(p => p.category && p.category.toLowerCase() === String(name).toLowerCase());
+    }
+  }
+  if (b.stack.length && b.stack[b.stack.length - 1].id === id) { b.cur = cur; b.loading = false; if (state.view === 'home') renderGrid(); }
+}
+function backCategory() {
+  const b = state.browse; b.stack.pop(); b.cur = null; b.loading = false;
+  const top = b.stack[b.stack.length - 1];
+  if (top) { const t = b.stack.pop(); openCategory(t.id, t.name); } else renderGrid();
+}
+function catTile(c) {
+  const ini = Array.from(String(c.name).trim())[0] || '?';
+  const img = c.image ? `<img loading="lazy" src="${esc(c.image)}" alt="" onerror="this.remove()">` : '';
+  return `<button class="cat-tile" data-id="${esc(c.id)}" data-name="${esc(c.name)}"><div class="cat-img">${img || `<span class="ini">${esc(ini.toUpperCase())}</span>`}</div><span class="cat-name">${esc(c.name)}</span></button>`;
 }
 async function loadRate() { try { state.rate = await api('/api/rate'); if (state.view === 'wallet') render(); } catch (e) {} }
 
@@ -298,10 +353,51 @@ function tiLogoSVG() {
 function appLogoHTML() {
   return `<div class="app-logo">${tiLogoSVG()}<img src="${esc(TILIVE_IMAGE)}" alt="Ti.Live" onerror="this.style.display='none'"></div>`;
 }
+function logoFor(p) {
+  if (p.is_tilive) return appLogoHTML();
+  let h = 0; for (const c of String(p.name)) h = (h * 31 + c.codePointAt(0)) % 360;
+  const ini = Array.from(String(p.name).trim())[0] || '?';
+  return `<div class="app-logo" style="background:hsl(${h} 55% 34%)"><span class="ini">${esc(ini.toUpperCase())}</span></div>`;
+}
+function filteredProducts() {
+  const q = state.q.trim().toLowerCase();
+  return state.products
+    .filter(p => !q || p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q))
+    .sort((a, b) => (b.is_tilive - a.is_tilive) || (b.available - a.available) || a.name.localeCompare(b.name));
+}
+function renderGrid() {
+  const g = $('pgrid'); if (!g) return;
+  const crumb = $('crumb'), b = state.browse, q = state.q.trim();
+  const bindTiles = () => g.querySelectorAll('.cat-tile').forEach(t => t.onclick = () => openCategory(t.dataset.id, t.dataset.name));
+  g.className = 'products-grid';
+  if (q) {
+    crumb.innerHTML = '';
+    const list = filteredProducts();
+    g.innerHTML = list.length ? list.map(productCard).join('') : '<div class="state-box">لا توجد نتائج.</div>';
+    return;
+  }
+  if (!b.stack.length) {
+    crumb.innerHTML = '';
+    if (b.cats === null) { g.innerHTML = '<div class="state-box">جاري تحميل الأقسام...</div>'; return; }
+    const cats = b.cats.length ? b.cats : localCats();
+    g.className = 'cats-grid';
+    g.innerHTML = cats.map(catTile).join('');
+    bindTiles();
+    return;
+  }
+  const top = b.stack[b.stack.length - 1];
+  crumb.innerHTML = `<button class="back-btn" onclick="backCategory()">← رجوع</button><h3>${esc(top.name)}</h3>`;
+  if (b.loading || !b.cur) { g.innerHTML = '<div class="state-box">جاري التحميل...</div>'; return; }
+  const subs = b.cur.categories || [], prods = (b.cur.products || []).slice().sort((x, y) => (y.is_tilive - x.is_tilive) || (y.available - x.available) || x.name.localeCompare(y.name));
+  g.className = '';
+  g.innerHTML = (subs.length ? `<div class="sub-title">الأقسام الفرعية</div><div class="cats-grid">${subs.map(catTile).join('')}</div>` : '') +
+    (prods.length ? `${subs.length ? '<div class="sub-title">المنتجات</div>' : ''}<div class="products-grid">${prods.map(productCard).join('')}</div>` : (subs.length ? '' : '<div class="state-box">لا توجد منتجات في هذا القسم.</div>'));
+  g.querySelectorAll('.cat-tile').forEach(t => t.onclick = () => openCategory(t.dataset.id, t.dataset.name));
+}
 function productCard(p) {
   const priceTxt = p.available ? (p.min > 1 ? 'من ' + money(p.unit_price * p.min) : money(p.unit_price)) : 'غير متوفر';
   const minTxt = p.is_amount ? 'الحد الأدنى: ' + p.min : '';
-  return `<div class="product-card"><div>${appLogoHTML()}<h3>${esc(p.name)}</h3><p class="product-cat">تطبيقات الدردشة</p></div><div><div class="product-price">${esc(priceTxt)}</div><p class="product-min">${esc(minTxt)}</p><button class="buy-btn" ${p.available ? '' : 'disabled'} onclick="openOrderModal(${Number(p.id)})">${p.available ? 'اطلب الشحن' : 'غير متوفر'}</button></div></div>`;
+  return `<div class="product-card"><div>${logoFor(p)}<h3>${esc(p.name)}</h3><p class="product-cat">${esc(p.category || '')}</p></div><div><div class="product-price">${esc(priceTxt)}</div><p class="product-min">${esc(minTxt)}</p><button class="buy-btn" ${p.available ? '' : 'disabled'} onclick="openOrderModal(${Number(p.id)})">${p.available ? 'اطلب الشحن' : 'غير متوفر'}</button></div></div>`;
 }
 
 /* ===== العرض ===== */
@@ -316,9 +412,13 @@ function render() {
     if (state.productsLoading) body = `<div class="state-box">جاري تحميل المنتجات...</div>`;
     else if (state.productsError) body = `<div class="state-box"><div>${esc(state.productsError)}</div><button class="retry-btn" onclick="loadProducts()">إعادة المحاولة</button></div>`;
     else if (!state.products.length) body = `<div class="state-box">لا توجد منتجات متاحة حالياً.</div>`;
-    else body = state.products.map(productCard).join('');
-    const single = !state.productsLoading && !state.productsError && state.products.length === 1;
-    main.innerHTML = `<div class="products-grid" ${single ? 'style="grid-template-columns:minmax(0,260px);justify-content:center"' : ''}>${body}</div>`;
+    else body = '';
+    if (body) { main.innerHTML = `<div class="products-grid">${body}</div>`; }
+    else {
+      main.innerHTML = `<div class="toolbar"><input class="sinput" id="psearch" type="search" placeholder="ابحث عن تطبيق أو لعبة..." value="${esc(state.q)}"></div><div id="crumb" class="crumb"></div><div class="products-grid" id="pgrid"></div>`;
+      $('psearch').oninput = (e) => { state.q = e.target.value; renderGrid(); };
+      renderGrid();
+    }
     return;
   }
 
@@ -337,7 +437,7 @@ function render() {
 
   if (v === 'orders') {
     $('nav-orders').classList.add('active');
-    main.innerHTML = head('طلباتي') + `<div class="panel-card">${state.orders.length ? state.orders.map(o => `<div class="row"><div><strong>${esc(o.product_name)}</strong><div class="sub">#${esc(o.id)} • الكمية ${esc(o.qty)} • الحساب: ${esc(o.player_id)}<br>${esc(fmtDate(o.created_at))}</div></div><div style="text-align:left"><div style="color:var(--gold);font-weight:800">${money(o.total_usd)}</div>${badge(o.status)}</div></div>`).join('') : '<div style="text-align:center;color:var(--muted);padding:16px">لا توجد طلبات بعد.</div>'}</div>`;
+    main.innerHTML = head('طلباتي') + `<div class="panel-card">${state.orders.length ? state.orders.map(o => `<div class="row"><div><strong>${esc(o.product_name)}</strong><div class="sub">#${esc(o.id)} • الكمية ${esc(o.qty)} • الحساب: ${esc(o.player_id)}<br>${esc(fmtDate(o.created_at))}</div>${orderReply(o)}</div><div style="text-align:left"><div style="color:var(--gold);font-weight:800">${money(o.total_usd)}</div>${badge(o.status)}</div></div>`).join('') : '<div style="text-align:center;color:var(--muted);padding:16px">لا توجد طلبات بعد.</div>'}</div>`;
     return;
   }
 
@@ -351,8 +451,8 @@ function render() {
   if (v === 'admin' && state.me && state.me.is_admin) {
     const a = state.admin;
     const dep = a.deposits.length ? a.deposits.map(d => `<div class="row"><div><strong>#${esc(d.id)} • ${d.currency === 'USD' ? '$' + Number(d.amount).toFixed(2) : Number(d.amount).toLocaleString('en') + ' ل.س'}</strong><div class="sub">${esc(d.username)} • يعادل ${money(d.usd)}<br>رقم العملية: <span class="copy">${esc(d.txn_ref || '—')}</span><br>${esc(fmtDate(d.created_at))}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="ghost-btn" style="width:auto;padding:7px 10px;font-size:12px" onclick="viewReceipt(${Number(d.id)})">الإيصال</button><button class="ok-btn" onclick="adminAct('deposits/approve',${Number(d.id)})">تأكيد</button><button class="bad-btn" onclick="adminAct('deposits/reject',${Number(d.id)})">رفض</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات شحن معلّقة.</div>';
-    const ord = a.orders.length ? a.orders.map(o => `<div class="row"><div><strong>#${esc(o.id)} • ${esc(o.product_name)}</strong><div class="sub">الكمية ${esc(o.qty)} • ID: <span class="copy">${esc(o.player_id)}</span><br>${esc(o.username)} • ${money(o.total_usd)}</div></div><div style="display:flex;gap:6px"><button class="ok-btn" onclick="adminAct('orders/complete',${Number(o.id)})">تم</button><button class="bad-btn" onclick="adminAct('orders/refund',${Number(o.id)})">استرداد</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات معلّقة.</div>';
-    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="switchTab('account')">← حسابي</button><h2 class="view-title">لوحة الأدمن</h2></div><button class="back-btn" onclick="loadAdmin()">تحديث</button></div><div class="panel-card"><h3>طلبات الشحن المعلّقة</h3>${dep}</div><div class="panel-card"><h3>طلبات المنتجات المعلّقة</h3>${ord}</div>`;
+    const ord = a.orders.length ? a.orders.map(o => `<div class="row"><div><strong>#${esc(o.id)} • ${esc(o.product_name)}</strong><div class="sub">الكمية ${esc(o.qty)} • ID: <span class="copy">${esc(o.player_id)}</span><br>${esc(o.username)} • ${money(o.total_usd)} • ${esc(STATUS[o.status] || o.status)}${o.supplier_note ? '<br>⚠️ ' + esc(o.supplier_note) : ''}</div></div><div style="display:flex;gap:6px"><button class="ok-btn" onclick="adminAct('orders/complete',${Number(o.id)})">تم</button><button class="bad-btn" onclick="adminAct('orders/refund',${Number(o.id)})">استرداد</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات معلّقة.</div>';
+    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="switchTab('account')">← حسابي</button><h2 class="view-title">لوحة الأدمن</h2></div><button class="back-btn" onclick="loadAdmin()">تحديث</button></div><div class="panel-card"><h3>سعر الصرف (دولار ← ليرة)</h3><div class="sub" style="margin-bottom:8px">السعر المعتمد حالياً: <strong>${a.rate ? esc(Number(a.rate.current).toLocaleString('en', { maximumFractionDigits: 2 })) : '…'}</strong> ل.س ${a.rate && a.rate.manual ? '(يدوي)' : '(تلقائي)'}</div><div style="display:flex;gap:8px"><input class="sinput" id="rateInput" type="number" inputmode="decimal" placeholder="مثال 161" style="flex:1;direction:ltr"><button class="ok-btn" onclick="saveRate()">حفظ</button></div><div class="sub" style="margin-top:6px">اكتب 0 للرجوع إلى السعر التلقائي.</div></div><div class="panel-card"><h3>طلبات الشحن المعلّقة</h3>${dep}</div><div class="panel-card"><h3>طلبات المنتجات المعلّقة</h3>${ord}</div>`;
     return;
   }
 }
@@ -361,17 +461,24 @@ async function switchTab(view) {
   state.view = view; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
   try {
     if (view === 'home') { refreshMe(); }
-    if (view === 'wallet') { await refreshMe(); state.deposits = (await api('/api/deposits')).deposits || []; if (!state.rate) await loadRate(); if (state.view === 'wallet') render(); }
+    if (view === 'wallet') { await refreshMe(); state.deposits = (await api('/api/deposits')).deposits || []; await loadRate(); if (state.view === 'wallet') render(); }
     if (view === 'orders') { state.orders = (await api('/api/orders')).orders || []; if (state.view === 'orders') render(); }
     if (view === 'admin') { await loadAdmin(); }
   } catch (e) { showToast(e.message); }
 }
 async function loadAdmin() {
   try {
-    const [d, o] = await Promise.all([api('/api/admin/deposits'), api('/api/admin/orders')]);
-    state.admin = { deposits: d.deposits || [], orders: o.orders || [] };
+    const [d, o, r] = await Promise.all([api('/api/admin/deposits'), api('/api/admin/orders'), api('/api/admin/rate')]);
+    state.admin = { deposits: d.deposits || [], orders: o.orders || [], rate: r };
     if (state.view === 'admin') render();
   } catch (e) { showToast(e.message); }
+}
+async function saveRate() {
+  const v = Number(($('rateInput') || {}).value);
+  if (!Number.isFinite(v) || v < 0) { showToast('أدخل رقماً صحيحاً'); return; }
+  if (!confirm(v === 0 ? 'الرجوع إلى سعر الصرف التلقائي؟' : 'اعتماد سعر الصرف ' + v + ' ل.س لكل دولار؟')) return;
+  try { await api('/api/admin/rate', { method: 'POST', body: { rate: v } }); state.rate = null; showToast('تم حفظ السعر'); await loadAdmin(); }
+  catch (e) { showToast(e.message); }
 }
 async function adminAct(action, id) {
   const label = { 'deposits/approve': 'تأكيد الشحن وإضافة الرصيد', 'deposits/reject': 'رفض طلب الشحن', 'orders/complete': 'تأكيد اكتمال الطلب', 'orders/refund': 'استرداد الطلب وإرجاع الرصيد' }[action];
@@ -399,7 +506,7 @@ async function openPay(method) {
   state.pay = { method, receipt: '', done: null };
   try {
     if (!state.payInfo) state.payInfo = await api('/api/pay-info');
-    if (method === 'sham_syp' && !state.rate) await loadRate();
+    if (method === 'sham_syp') await loadRate();
   } catch (e) { showToast(e.message); return; }
   renderPay();
   $('pay-modal').classList.add('open');
@@ -490,7 +597,7 @@ async function viewReceipt(id) {
 function openOrderModal(id) {
   const p = state.products.find(x => x.id === id); if (!p || !p.available) return;
   activeOrder = { p, qty: p.min };
-  const label = p.params && p.params.length ? p.params.join(' / ') : 'معرف الحساب (ID)';
+  const label = p.params && p.params.length ? p.params.join(' / ') : 'اختياري (اتركه فارغاً إن لم يطلب المنتج بيانات)';
   $('modal-product-name').textContent = p.name;
   $('order-param-label').textContent = label;
   const acc = $('order-account-id'); acc.value = ''; acc.placeholder = 'أدخل: ' + label;
@@ -513,7 +620,7 @@ async function submitOrder() {
   if (submitting || !activeOrder) return;
   const p = activeOrder.p;
   const player = $('order-account-id').value.trim();
-  if (!player) { showToast('أدخل البيانات المطلوبة أولاً'); return; }
+  if (!player && p.params && p.params.length) { showToast('أدخل البيانات المطلوبة أولاً'); return; }
   const qty = p.is_amount ? Math.floor(Number($('order-qty').value)) : 1;
   if (!qty || qty < p.min || (p.max && qty > p.max)) { showToast('الكمية خارج الحدود المسموحة'); return; }
   const total = p.unit_price * qty;
