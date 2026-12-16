@@ -1,801 +1,714 @@
-// ALOQAB Store Worker
-// Bindings/Variables المطلوبة (من إعدادات الـ Worker):
-//   DB (D1 binding)            قاعدة البيانات (أي اسم للربط يُقبل، يُلتقط تلقائياً)
-//   TARTOUSI_API_TOKEN         (Secret) توكن المزود
-//   ADMIN_USERS                أسماء مستخدمي الأدمن مفصولة بفاصلة (مثال: ali,sara)
-//   WHATSAPP_NUMBER            رقم الواتساب بصيغة دولية بدون + (مثال 963912345678)
-//   SHAMCASH_NAME              اسم صاحب حساب شام كاش (يظهر للزبون)
-//   SHAMCASH_ACCOUNT_USD       رقم/عنوان محفظة شام كاش للدولار
-//   SHAMCASH_ACCOUNT_SYP       رقم/عنوان محفظة شام كاش لليرة (إن لم تضعه يُستخدم حساب الدولار)
-//   TELEGRAM_BOT_TOKEN         (Secret) توكن بوت تليغرام لإشعارات الأدمن (اختياري)
-//   TELEGRAM_CHAT_ID           رقم الدردشة اللي توصله الإشعارات (اختياري)
-// اختياري: ALLOWED_ORIGIN, PRODUCT_MATCH, MARGIN_PERCENT (الافتراضي 20), TILIVE_MARGIN_PERCENT (الافتراضي 35), RATE_URL, RATE_OVERRIDE, RATE_DIVISOR
-const SUPPLIER = "https://api.tartousi-store1.com";
-const MIN_DEPOSIT_USD = 2;
-const MAX_DEPOSIT_USD = 5000;
-const SESSION_MS = 30 * 24 * 3600 * 1000;
-const RATE_TTL_MS = 60 * 60 * 1000;
-let schemaReady = false;
-const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS members (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT UNIQUE NOT NULL,
-    pass_salt TEXT NOT NULL,
-    pass_hash TEXT NOT NULL,
-    balance_micro INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL
-  )`,
-  `CREATE TABLE IF NOT EXISTS sessions (
-    token TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL
-  )`,
-  `CREATE TABLE IF NOT EXISTS deposits (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    method TEXT NOT NULL,
-    currency TEXT NOT NULL,
-    amount REAL NOT NULL,
-    usd_micro INTEGER NOT NULL,
-    rate REAL,
-    status TEXT NOT NULL DEFAULT 'pending',
-    created_at INTEGER NOT NULL,
-    decided_at INTEGER,
-    decided_by TEXT,
-    txn_ref TEXT,
-    receipt TEXT
-  )`,
-  `CREATE TABLE IF NOT EXISTS orders (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    product_id INTEGER NOT NULL,
-    product_name TEXT NOT NULL,
-    qty INTEGER NOT NULL,
-    player_id TEXT NOT NULL,
-    total_micro INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending',
-    created_at INTEGER NOT NULL,
-    decided_at INTEGER
-  )`,
-  `CREATE TABLE IF NOT EXISTS meta (
-    k TEXT PRIMARY KEY,
-    v TEXT,
-    updated_at INTEGER
-  )`,
-  `CREATE TABLE IF NOT EXISTS product_images (
-    product_id INTEGER PRIMARY KEY,
-    image_url TEXT NOT NULL DEFAULT '',
-    source TEXT NOT NULL DEFAULT '',
-    updated_at INTEGER NOT NULL
-  )`
-];
-async function ensureSchema(env) {
-  if (schemaReady) return;
-  await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
-  // ترقية قاعدة قديمة: إضافة أعمدة رقم العملية والإيصال إن لم تكن موجودة
-  for (const col of ["txn_ref TEXT", "receipt TEXT"]) {
-    try { await env.DB.prepare("ALTER TABLE deposits ADD COLUMN " + col).run(); } catch (e) {}
-  }
-  // أعمدة الربط مع المزود في جدول الطلبات
-  for (const col of ["supplier_uuid TEXT", "supplier_order_id TEXT", "supplier_reply TEXT", "supplier_note TEXT"]) {
-    try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN " + col).run(); } catch (e) {}
-  }
-  // منع استخدام نفس رقم العملية مرتين
-  await env.DB.prepare(
-    "CREATE UNIQUE INDEX IF NOT EXISTS ux_dep_txn ON deposits(txn_ref) WHERE txn_ref IS NOT NULL AND status IN ('pending','approved')"
-  ).run();
-  schemaReady = true;
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ALOQAB | متجر العقاب</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#08070d; --surface:#13101d; --primary:#7c3aed; --primary-dark:#4c1d95; --primary-glow:#a855f7; --gold:#e9bd65; --text:#fff; --muted:#aca3ba; --border:#32234d; --ok:#34d399; --bad:#f87171; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:'Cairo',sans-serif; padding-bottom:84px; min-height:100vh; }
+  .app-shell { max-width:640px; margin:0 auto; min-height:100vh; position:relative; }
+  .top-bar { background:linear-gradient(135deg,#1b102b 0%,#4c1d95 50%,#26103d 100%); border-bottom:1.5px solid rgba(233,189,101,.55); padding:10px 14px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:40; box-shadow:0 4px 16px rgba(124,58,237,.25); }
+  .brand-btn { display:flex; align-items:center; gap:8px; background:none; border:none; color:#fff; cursor:pointer; padding:2px; font-family:inherit; }
+  .brand-logo-wrap { width:38px; height:38px; border-radius:10px; background:#09070f; border:1.5px solid rgba(233,189,101,.75); box-shadow:0 0 10px rgba(168,85,247,.45); display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .brand-logo-wrap img { width:100%; height:100%; object-fit:cover; }
+  .brand-name { font-weight:800; font-size:16px; letter-spacing:.5px; color:var(--gold); }
+  .top-actions { display:flex; align-items:center; gap:10px; }
+  .icon-btn { background:none; border:none; color:#fff; cursor:pointer; padding:5px; display:flex; align-items:center; justify-content:center; border-radius:8px; }
+  .balance-pill { display:flex; align-items:center; gap:6px; background:rgba(11,13,19,.35); border:1px solid rgba(255,255,255,.2); border-radius:999px; padding:3px 9px 3px 5px; font-size:12px; font-weight:700; color:#fff; cursor:pointer; font-family:inherit; }
+  .balance-plus { width:18px; height:18px; border-radius:50%; background:#fff; color:var(--primary-dark); display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; line-height:1; }
+  .content { padding:14px 14px 20px; }
+  .view-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border); }
+  .view-title-wrap { display:flex; align-items:center; gap:10px; }
+  .back-btn { background:var(--surface); border:1px solid var(--border); color:#fff; border-radius:10px; padding:6px 12px; font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+  .view-title { margin:0; font-size:17px; font-weight:800; color:var(--gold); }
+  .products-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+  .product-card { background:linear-gradient(155deg,#191229 0%,#0d0a14 100%); border:1px solid #352552; border-radius:14px; padding:14px 12px; text-align:center; display:flex; flex-direction:column; justify-content:space-between; }
+  .product-card h3 { margin:8px 0 4px; font-size:14px; line-height:1.35; }
+  .product-cat { font-size:11px; color:var(--muted); margin:0; }
+  .product-price { margin:10px 0 4px; font-size:16px; font-weight:800; color:var(--gold); }
+  .product-min { font-size:11px; color:var(--muted); margin:0 0 8px; min-height:16px; }
+  .buy-btn { width:100%; background:linear-gradient(135deg,#f2cf81,#b67d24); color:#160e05; border:none; border-radius:9px; padding:10px; font-family:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+  .buy-btn:disabled { opacity:.45; cursor:not-allowed; }
+  .ghost-btn { width:100%; background:transparent; color:#fff; border:1px solid #3b2660; border-radius:9px; padding:10px; font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+  .ok-btn { background:var(--ok); color:#06150f; border:none; border-radius:8px; padding:7px 12px; font-family:inherit; font-weight:800; font-size:12px; cursor:pointer; }
+  .bad-btn { background:var(--bad); color:#190606; border:none; border-radius:8px; padding:7px 12px; font-family:inherit; font-weight:800; font-size:12px; cursor:pointer; }
+  .app-logo { position:relative; width:84px; height:84px; margin:0 auto; border-radius:20px; overflow:hidden; border:1px solid #3b2660; background:radial-gradient(circle at 30% 25%,#ff7ac8,#7c3aed 60%,#2a0f55); display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(124,58,237,.35); }
+  .app-logo svg { width:100%; height:100%; }
+  .app-logo .ini { font-weight:800; font-size:34px; color:#fff; font-family:'Cairo',sans-serif; }
+  .toolbar { margin-bottom:12px; }
+  .cam-btn { position:absolute; top:4px; left:4px; z-index:3; width:28px; height:28px; border-radius:50%; border:none; background:rgba(0,0,0,.65); color:#fff; font-size:14px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; }
+  .cat-wrap, .logo-wrap { position:relative; }
+  .logo-wrap { width:84px; margin:0 auto; }
+  .cats-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px 10px; }
+  .cat-tile { background:none; border:none; color:#fff; font-family:inherit; cursor:pointer; padding:0; text-align:center; }
+  .cat-img { width:100%; aspect-ratio:1/1; border-radius:14px; overflow:hidden; background:linear-gradient(145deg,#1b2347,#0d1226); border:1px solid #2a3560; display:flex; align-items:center; justify-content:center; }
+  .cat-img img { width:100%; height:100%; object-fit:cover; display:block; }
+  .cat-img .ini { font-size:30px; font-weight:800; color:var(--gold); }
+  .cat-name { display:block; margin-top:7px; font-size:12px; font-weight:700; line-height:1.3; }
+  .crumb { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .crumb:empty { display:none; }
+  .crumb h3 { margin:0; font-size:15px; color:var(--gold); }
+  .sub-title { font-size:13px; color:var(--muted); margin:14px 0 8px; font-weight:700; }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding:8px 0 4px; }
+  .chip { flex:0 0 auto; background:var(--surface); border:1px solid var(--border); color:#fff; border-radius:999px; padding:6px 14px; font-family:inherit; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .chip.sel { border-color:var(--gold); color:var(--gold); }
+  .app-logo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#0d0917; }
+  .state-box { grid-column:1/-1; background:var(--surface); border:1px dashed #2d3c66; border-radius:14px; padding:26px 16px; text-align:center; color:var(--muted); font-size:14px; }
+  .retry-btn { margin-top:10px; background:var(--primary); color:#fff; border:none; border-radius:8px; padding:7px 16px; font-family:inherit; font-weight:700; cursor:pointer; }
+  .panel-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:12px; }
+  .panel-card h3 { margin:0 0 10px; font-size:15px; color:var(--gold); }
+  .pay-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:12px; }
+  .pay-opt { background:#0d1324; border:2px solid #223055; border-radius:12px; padding:12px 8px; text-align:center; font-size:13px; font-weight:700; color:#fff; cursor:pointer; font-family:inherit; }
+  .pay-opt.sel { border-color:var(--gold); background:#1a1530; }
+  .pay-opt span { display:block; font-size:22px; margin-bottom:4px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #1e2842; font-size:13px; }
+  .row:last-child { border-bottom:none; }
+  .sub { color:var(--muted); font-size:11px; margin-top:2px; }
+  .badge { font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .b-pending,.b-processing { background:rgba(233,189,101,.18); color:var(--gold); }
+  .b-approved,.b-completed { background:rgba(52,211,153,.18); color:var(--ok); }
+  .b-rejected,.b-refunded { background:rgba(248,113,113,.18); color:var(--bad); }
+  .notice { background:#1a1530; border:1px solid #3b2660; border-radius:12px; padding:12px; font-size:13px; line-height:1.8; margin-top:10px; }
+  .notice b { color:var(--gold); }
+  .copy { direction:ltr; display:inline-block; background:#0c101b; border:1px solid #283559; border-radius:8px; padding:3px 8px; font-weight:700; user-select:all; }
+  .wa-btn { display:block; text-align:center; text-decoration:none; background:#25d366; color:#04230f; font-weight:800; border-radius:10px; padding:11px; margin-top:10px; font-size:14px; }
+  .bottom-nav { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:640px; height:62px; background:linear-gradient(180deg,#3b1770 0%,#230e45 100%); display:flex; align-items:center; justify-content:space-around; z-index:50; box-shadow:0 -3px 16px rgba(0,0,0,.55); border-top:1px solid rgba(233,189,101,.45); }
+  .nav-btn { background:none; border:none; color:rgba(255,255,255,.78); cursor:pointer; display:flex; flex-direction:column; align-items:center; padding:6px 12px; position:relative; font-family:inherit; }
+  .nav-btn.active { color:#fff; }
+  .nav-home-btn { width:54px; height:54px; border-radius:50%; background:linear-gradient(180deg,#9333ea 0%,#581c87 100%); border:4px solid var(--bg); color:var(--gold); display:flex; align-items:center; justify-content:center; margin-top:-24px; cursor:pointer; box-shadow:0 0 14px rgba(168,85,247,.5); }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.68); z-index:80; display:none; align-items:center; justify-content:center; padding:16px; }
+  .overlay.open { display:flex; }
+  .modal-card { background:#141927; border:1px solid #2b3a63; border-radius:16px; width:100%; max-width:400px; padding:18px; box-shadow:0 16px 40px rgba(0,0,0,.6); max-height:92vh; overflow:auto; }
+  .modal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .modal-head h3 { margin:0; color:var(--gold); font-size:16px; }
+  .close-modal { background:none; border:none; color:var(--muted); font-size:20px; cursor:pointer; }
+  .field { margin-bottom:12px; }
+  .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; }
+  .field input { width:100%; background:#0c101b; border:1px solid #283559; border-radius:10px; padding:10px 12px; color:#fff; font-family:inherit; font-size:14px; outline:none; }
+  .field .hint { font-size:11px; color:var(--muted); margin-top:4px; }
+  .toast { position:fixed; top:66px; left:50%; transform:translateX(-50%); background:#1b2540; border:1px solid var(--gold); color:#fff; padding:9px 16px; border-radius:999px; font-size:13px; font-weight:700; z-index:200; display:none; box-shadow:0 6px 20px rgba(0,0,0,.5); max-width:92vw; text-align:center; }
+  .toast.show { display:block; }
+  #login-screen { position:fixed; inset:0; z-index:150; background:radial-gradient(circle at 50% 30%,#3b1770 0%,#08070d 70%); display:flex; align-items:center; justify-content:center; padding:20px; }
+  .login-card { width:100%; max-width:380px; background:rgba(19,16,29,.92); border:1px solid #3b2660; border-radius:20px; padding:28px 20px; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,.6); }
+  .login-card .brand-logo-wrap { width:84px; height:84px; margin:0 auto 14px; border-radius:20px; }
+  .login-card h1 { margin:0 0 6px; font-size:22px; color:var(--gold); }
+  .login-card p { margin:0 0 20px; color:var(--muted); font-size:13px; line-height:1.7; }
+  .link-btn { background:none; border:none; color:var(--gold); font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; margin-top:12px; padding:6px; }
+  #auth-form .field { text-align:right; }
+  #login-msg { margin-top:14px; font-size:12px; color:var(--bad); min-height:16px; }
+  .sheet { background:#121a2b; border:1px solid #2b3a63; border-radius:22px; width:100%; max-width:440px; height:92vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.6); }
+  .sheet-head { display:flex; align-items:center; gap:12px; padding:16px; border-bottom:1px solid #1f2b47; }
+  .sheet-ico { width:54px; height:54px; border-radius:14px; background:linear-gradient(135deg,#34d399,#0ea5e9); display:flex; align-items:center; justify-content:center; font-size:28px; flex-shrink:0; }
+  .sheet-title { flex:1; }
+  .sheet-title h3 { margin:0; font-size:18px; color:#fff; }
+  .sheet-title div { color:var(--muted); font-size:13px; margin-top:2px; }
+  .sheet-close { width:40px; height:40px; border-radius:12px; border:none; background:#18223a; color:#fff; font-size:18px; cursor:pointer; }
+  .sheet-body { flex:1; overflow:auto; padding:14px; }
+  .sheet-foot { display:flex; align-items:center; gap:12px; padding:12px 14px; border-top:1px solid #1f2b47; background:#121a2b; }
+  .sheet-foot .net { flex:1; }
+  .sheet-foot .net small { display:block; color:var(--muted); font-size:12px; }
+  .sheet-foot .net strong { font-size:20px; color:#fff; direction:ltr; display:inline-block; }
+  .sheet-foot .buy-btn { width:auto; flex:1.2; padding:13px 10px; font-size:14px; }
+  .sbox { background:#18223a; border:1px solid #1f2b47; border-radius:16px; padding:14px; margin-bottom:12px; }
+  .sbox h4 { margin:0 0 10px; font-size:15px; color:#fff; }
+  .flabel { font-size:12px; color:var(--muted); margin:10px 0 6px; }
+  .copyrow { display:flex; align-items:center; gap:8px; background:#0f172a; border:1px solid #1f2b47; border-radius:12px; padding:6px 6px 6px 12px; }
+  .copyrow span { flex:1; font-size:15px; font-weight:700; word-break:break-all; }
+  .copyrow button { background:#18223a; border:1px solid #26365c; border-radius:10px; color:#fff; width:40px; height:40px; cursor:pointer; font-size:16px; flex-shrink:0; }
+  .sbox p { margin:12px 0 0; font-size:13px; line-height:1.9; color:#b9c3d9; }
+  .sinput { width:100%; background:#0f172a; border:1px solid #26365c; border-radius:12px; padding:13px 14px; color:#fff; font-family:inherit; font-size:16px; outline:none; }
+  .sinput:focus { border-color:var(--gold); }
+  .upload { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:12px; padding:16px; border:2px dashed #2f4a63; border-radius:14px; background:transparent; color:#6ee7b7; font-family:inherit; font-weight:800; font-size:14px; cursor:pointer; }
+  .receipt-prev { display:block; margin-top:10px; max-width:100%; max-height:180px; border-radius:10px; border:1px solid #26365c; }
+  .ratebox { margin-top:12px; font-size:12px; color:var(--muted); }
+  .method-row { display:flex; align-items:center; gap:12px; width:100%; background:#0d1324; border:1px solid #223055; border-radius:14px; padding:12px; margin-bottom:10px; color:#fff; font-family:inherit; cursor:pointer; text-align:right; }
+  .method-row .sheet-ico { width:46px; height:46px; font-size:24px; }
+  .method-row strong { display:block; font-size:15px; }
+  .method-row small { color:var(--muted); font-size:12px; }
+  .method-row .arrow { margin-right:auto; color:var(--muted); font-size:18px; }
+  .done-box { text-align:center; padding:20px 8px; }
+  .done-box .big { font-size:54px; }
+  .done-box h4 { margin:8px 0; font-size:18px; color:var(--ok); }
+  .done-box p { color:#b9c3d9; font-size:14px; line-height:1.9; }
+  #receipt-modal img { max-width:100%; max-height:80vh; border-radius:10px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-card">
+    <div class="brand-logo-wrap"><img src="./file_000000001c24824397da49318697802d.png" alt="ALOQAB" onerror="this.style.display='none'"></div>
+    <h1>ALOQAB | متجر العقاب</h1>
+    <p id="login-sub">سجّل الدخول للمتابعة.</p>
+    <form id="auth-form" onsubmit="return submitAuth(event)" autocomplete="on">
+      <div class="field"><input type="text" id="auth-user" placeholder="اسم المستخدم" autocomplete="username" maxlength="24"></div>
+      <div class="field"><input type="password" id="auth-pass" placeholder="كلمة المرور (6 أحرف على الأقل)" autocomplete="current-password" maxlength="100"></div>
+      <button class="buy-btn" id="auth-btn" type="submit">تسجيل الدخول</button>
+    </form>
+    <button class="link-btn" id="auth-toggle" type="button" onclick="toggleAuthMode()">ليس لديك حساب؟ أنشئ حساباً جديداً</button>
+    <div id="login-msg"></div>
+  </div>
+</div>
+
+<div class="app-shell" id="app" hidden>
+  <header class="top-bar">
+    <button class="brand-btn" onclick="switchTab('home')" title="الرئيسية">
+      <div class="brand-logo-wrap"><img src="./file_000000001c24824397da49318697802d.png" alt="ALOQAB" onerror="this.style.display='none'"></div>
+      <span class="brand-name">ALOQAB</span>
+    </button>
+    <div class="top-actions">
+      <button class="balance-pill" onclick="switchTab('wallet')"><span id="balance-label">$ 0.00</span><span class="balance-plus">+</span></button>
+    </div>
+  </header>
+  <main class="content" id="main-content"></main>
+</div>
+
+<nav class="bottom-nav" id="bottom-nav" hidden>
+  <button class="nav-btn" id="nav-orders" onclick="switchTab('orders')" aria-label="الطلبات">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zm10 0c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2zM7.17 14.75l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-2H1v2h2l3.6 7.59-1.35 2.44C4.52 15.37 5.48 17 7 17h12v-2H7.42c-.14 0-.25-.11-.25-.25z"/></svg>
+  </button>
+  <button class="nav-btn" id="nav-wallet" onclick="switchTab('wallet')" aria-label="المحفظة">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 7H5V5h14v2h2V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zm-2 8a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>
+  </button>
+  <button class="nav-home-btn" onclick="switchTab('home')" aria-label="الرئيسية">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+  </button>
+  <button class="nav-btn" id="nav-account" onclick="switchTab('account')" aria-label="الحساب">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4 0-8 2-8 5v3h16v-3c0-3-4-5-8-5z"/></svg>
+  </button>
+</nav>
+
+<div class="overlay" id="order-modal" onclick="if(event.target===this) closeOrderModal()">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="modal-product-name">تأكيد الطلب</h3><button class="close-modal" onclick="closeOrderModal()">✕</button></div>
+    <p id="modal-product-price" style="margin:0 0 12px;color:#fff;font-weight:800;font-size:15px"></p>
+    <div id="order-fields"></div>
+    <div class="field" id="qty-field">
+      <label for="order-qty">الكمية</label>
+      <select id="order-qty-sel" class="sinput" onchange="updateTotal()" hidden></select>
+      <input type="number" id="order-qty" inputmode="numeric" oninput="updateTotal()">
+      <div class="hint" id="qty-hint"></div>
+    </div>
+    <div class="hint" style="margin-bottom:10px;color:var(--muted);font-size:12px">يُخصم المبلغ من رصيدك مباشرة عند تسجيل الطلب.</div>
+    <button class="buy-btn" id="order-submit" onclick="submitOrder()">تأكيد الطلب</button>
+  </div>
+</div>
+
+<div class="overlay" id="pay-modal" onclick="if(event.target===this) closePay()">
+  <div class="sheet" id="pay-sheet"></div>
+</div>
+
+<div class="overlay" id="receipt-modal" onclick="this.classList.remove('open')">
+  <img id="receipt-img" alt="إيصال">
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== الإعدادات ===== */
+const API = 'https://aloqab-store.alylahsab.workers.dev';
+// ضع هنا مسار صورة تطبيق Ti.Live بعد رفعها بجانب الملف (مثال: './tilive.png')
+const TILIVE_IMAGE = './tilive.png';
+
+const state = { token: '', me: null, config: null, products: [], productsLoading: true, productsError: '', rate: null, cat: '', q: '', images: {}, browse: { cats: null, stack: [], cur: null, loading: false }, deposits: [], orders: [], view: 'home', depMethod: 'sham_usd', lastDeposit: null, admin: { deposits: [], orders: [], rate: null } };
+let activeOrder = null;
+let submitting = false;
+
+/* ===== أدوات ===== */
+const $ = (id) => document.getElementById(id);
+function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+function money(n) { n = Number(n) || 0; return '$' + (n > 0 && n < 0.01 ? n.toFixed(5) : n.toFixed(2)); }
+function fmtDate(ms) { try { return new Date(Number(ms)).toLocaleString('ar-SY', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return ''; } }
+function showToast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(showToast._t); showToast._t = setTimeout(() => t.classList.remove('show'), 3200); }
+const STATUS = { pending: 'قيد المراجعة', processing: 'قيد التنفيذ', approved: 'تمت الموافقة', rejected: 'مرفوض', completed: 'مكتمل', refunded: 'مسترد' };
+function orderReply(o) {
+  if (!o.reply) return '';
+  let t = o.reply;
+  try { t = JSON.parse(o.reply); t = JSON.stringify(t).replace(/[\[\]{}"]|replay:?/g, ' ').replace(/\s+/g, ' ').trim(); } catch (e) {}
+  return t ? `<div class="sub" style="color:var(--ok);word-break:break-all">النتيجة: ${esc(t)}</div>` : '';
 }
-async function tgSend(env, text, photoDataUrl) {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
-  const base = "https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN;
+function badge(s) { return `<span class="badge b-${esc(s)}">${esc(STATUS[s] || s)}</span>`; }
+function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+function lsSet(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }
+
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (state.token) headers.Authorization = 'Bearer ' + state.token;
+  let res;
   try {
-    const m = photoDataUrl ? String(photoDataUrl).match(/^data:(image\/[a-z]+);base64,(.+)$/) : null;
-    if (m) {
-      const bin = atob(m[2]);
-      const arr = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      const fd = new FormData();
-      fd.append("chat_id", env.TELEGRAM_CHAT_ID);
-      fd.append("caption", text.slice(0, 1000));
-      fd.append("photo", new Blob([arr], { type: m[1] }), "receipt.jpg");
-      await fetch(base + "/sendPhoto", { method: "POST", body: fd });
-    } else {
-      await fetch(base + "/sendMessage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: text.slice(0, 4000) })
-      });
-    }
-  } catch (e) {}
-}
-// يلتقط ربط D1 تلقائياً مهما كان اسمه (DB أو db أو database ...)
-function withDb(env) {
-  if (env.DB && typeof env.DB.prepare === "function") return env;
-  for (const k of Object.keys(env)) {
-    const v = env[k];
-    if (v && typeof v === "object" && typeof v.prepare === "function" && typeof v.batch === "function") {
-      return { ...env, DB: v };
-    }
-  }
-  return env;
-}
-function randHex(bytes) {
-  const a = new Uint8Array(bytes);
-  crypto.getRandomValues(a);
-  return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function readJson(request) {
-  try { return await request.json(); } catch (e) { return {}; }
-}
-const toUsd = (micro) => Number(micro) / 1e6;
-function isAdmin(user, env) {
-  return String(env.ADMIN_USERS || "")
-    .toLowerCase()
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .includes(String(user.username || "").toLowerCase());
-}
-async function getUser(request, env) {
-  const h = request.headers.get("Authorization") || "";
-  const token = h.startsWith("Bearer ") ? h.slice(7).trim() : "";
-  if (!token) return null;
-  const row = await env.DB.prepare(
-    `SELECT u.* FROM sessions s JOIN members u ON u.id = s.user_id
-     WHERE s.token = ?1 AND s.expires_at > ?2`
-  ).bind(token, Date.now()).first();
-  return row ? { ...row, _token: token } : null;
-}
-const USERNAME_RE = /^[a-zA-Z0-9_.؀-ۿ]{3,24}$/;
-async function hashPassword(password, saltHex) {
-  const salt = new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16)));
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 100000 }, key, 256);
-  return Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-function safeEqual(a, b) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
-async function startSession(env, userId) {
-  const now = Date.now();
-  await env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?1").bind(now).run();
-  const token = randHex(32);
-  await env.DB.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?1, ?2, ?3)")
-    .bind(token, userId, now + SESSION_MS).run();
-  return token;
-}
-async function getRate(env) {
-  // السعر اللي يحدده الأدمن من لوحة الإدارة له الأولوية
-  const man = await env.DB.prepare("SELECT v FROM meta WHERE k = 'rate_manual'").first();
-  if (man && Number(man.v) > 0) return Number(man.v);
-  if (env.RATE_OVERRIDE && Number(env.RATE_OVERRIDE) > 0) return Number(env.RATE_OVERRIDE);
-  const now = Date.now();
-  const row = await env.DB.prepare("SELECT v, updated_at FROM meta WHERE k = 'rate'").first();
-  if (row && now - Number(row.updated_at) < RATE_TTL_MS) return Number(row.v);
-  try {
-    const r = await fetch(env.RATE_URL || "https://open.er-api.com/v6/latest/USD");
-    const d = await r.json();
-    // RATE_DIVISOR: ضع 100 إذا كان المصدر يعطي سعر الليرة القديمة (الليرة الجديدة = القديمة / 100)
-    const rate = Number(d && d.rates && d.rates.SYP) / (Number(env.RATE_DIVISOR) || 1);
-    if (Number.isFinite(rate) && rate > 0) {
-      await env.DB.prepare(
-        `INSERT INTO meta (k, v, updated_at) VALUES ('rate', ?1, ?2)
-         ON CONFLICT(k) DO UPDATE SET v = ?1, updated_at = ?2`
-      ).bind(String(rate), now).run();
-      return rate;
-    }
-  } catch (e) {}
-  if (row) return Number(row.v);
-  throw new Error("تعذر جلب سعر الصرف");
-}
-async function supplierProducts(env) {
-  const r = await fetch(SUPPLIER + "/client/api/products", {
-    headers: { "api-token": env.TARTOUSI_API_TOKEN, Accept: "application/json" }
-  });
-  if (!r.ok) throw new Error("supplier " + r.status);
-  const data = await r.json();
-  return Array.isArray(data) ? data : data.products || data.data || [];
+    res = await fetch(API + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  } catch (e) { throw new Error('تعذر الاتصال بالخادم'); }
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (res.status === 401 && state.token) { doLogout(false); throw new Error('انتهت الجلسة، سجّل الدخول من جديد'); }
+  if (!res.ok) { const err = new Error(data.error || 'حدث خطأ غير متوقع'); err.balance_usd = data.balance_usd; throw err; }
+  return data;
 }
 
-function iconText(value) {
-  return String(value || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+/* ===== تسجيل الدخول (اسم مستخدم + كلمة مرور) ===== */
+let authMode = 'login';
+async function initLogin() {
+  try { state.config = await (await fetch(API + '/api/config')).json(); } catch (e) {}
 }
-function iconMatchScore(productName, appName) {
-  const p = iconText(productName);
-  const a = iconText(appName);
-  if (!p || !a || a.length < 3) return 0;
-  if (p === a || p.startsWith(a + " ") || p.includes(" " + a + " ")) return 1;
-  const pt = new Set(p.split(/\s+/).filter(x => x.length > 2));
-  const at = a.split(/\s+/).filter(x => x.length > 2);
-  if (!at.length) return 0;
-  const overlap = at.filter(x => pt.has(x)).length / at.length;
-  return overlap;
+function toggleAuthMode() {
+  authMode = authMode === 'login' ? 'register' : 'login';
+  const reg = authMode === 'register';
+  $('auth-btn').textContent = reg ? 'إنشاء حساب' : 'تسجيل الدخول';
+  $('auth-toggle').textContent = reg ? 'لديك حساب؟ سجّل الدخول' : 'ليس لديك حساب؟ أنشئ حساباً جديداً';
+  $('auth-pass').autocomplete = reg ? 'new-password' : 'current-password';
+  $('login-msg').textContent = '';
 }
-async function findAppleIcon(productName) {
-  const term = String(productName || "").trim().slice(0, 100);
-  if (!term) return null;
-  const endpoint = "https://itunes.apple.com/search?term=" +
-    encodeURIComponent(term) + "&country=us&entity=software&limit=8";
-  const response = await fetch(endpoint, {
-    headers: { "Accept": "application/json" },
-    signal: AbortSignal.timeout(12000)
-  });
-  if (!response.ok) return null;
-  const data = await response.json();
-  const results = Array.isArray(data.results) ? data.results : [];
-  let best = null;
-  for (const item of results) {
-    const score = iconMatchScore(productName, item.trackName);
-    const image = item.artworkUrl512 || item.artworkUrl100 || "";
-    if (image && score >= 0.6 && (!best || score > best.score)) {
-      best = { image, score, name: item.trackName };
-    }
-  }
-  return best;
-}
-async function getProductImageMap(env) {
-  const { results } = await env.DB.prepare(
-    "SELECT product_id, image_url FROM product_images WHERE image_url <> ''"
-  ).all();
-  return new Map((results || []).map(row => [Number(row.product_id), String(row.image_url)]));
-}
-// يلتقط الأيقونات تلقائياً على دفعات صغيرة لتجنب مهلة Worker وحدود واجهات البحث.
-async function refreshCatalogImages(env) {
+async function submitAuth(ev) {
+  ev.preventDefault();
+  if (submitting) return false;
+  const username = $('auth-user').value.trim(), password = $('auth-pass').value;
+  $('login-msg').textContent = '';
+  if (!username || !password) { $('login-msg').textContent = 'أدخل اسم المستخدم وكلمة المرور'; return false; }
+  submitting = true; $('auth-btn').disabled = true;
   try {
-    const now = Date.now();
-    const lock = await env.DB.prepare("SELECT v FROM meta WHERE k='icon_refresh_lock'").first();
-    if (lock && now - Number(lock.v) < 15000) return;
-    await env.DB.prepare(
-      "INSERT INTO meta (k,v,updated_at) VALUES ('icon_refresh_lock',?1,?2) ON CONFLICT(k) DO UPDATE SET v=?1, updated_at=?2"
-    ).bind(String(now), now).run();
-
-    const products = await supplierProducts(env);
-    const cached = await env.DB.prepare("SELECT product_id FROM product_images").all();
-    const seen = new Set((cached.results || []).map(x => Number(x.product_id)));
-    const pending = products.filter(p =>
-      Number.isFinite(Number(p.id)) && !seen.has(Number(p.id)) &&
-      !String(p.image || p.icon || p.img || "").trim()
-    ).slice(0, 5);
-
-    for (const product of pending) {
-      const id = Number(product.id);
-      const found = await findAppleIcon(product.name);
-      const existing = String(product.image || product.icon || product.img || "").trim();
-      const image = found ? found.image : existing;
-      await env.DB.prepare(
-        "INSERT OR REPLACE INTO product_images (product_id,image_url,source,updated_at) VALUES (?1,?2,?3,?4)"
-      ).bind(id, image, found ? "apple" : (existing ? "supplier" : "not-found"), Date.now()).run();
-    }
-  } catch (e) {
-    // Background icon discovery must never interrupt store checkout or product loading.
-  }
-}
-// كل منتجات المزود: Ti.Live بهامش TILIVE_MARGIN_PERCENT (افتراضي 35) والباقي بهامش MARGIN_PERCENT (افتراضي 20)
-async function getProducts(env) {
-  const list = await supplierProducts(env);
-  const re = new RegExp(env.PRODUCT_MATCH || "ti[\\s._-]*live", "i");
-  const baseMargin = 1 + (Number(env.MARGIN_PERCENT) || 20) / 100;
-  const tiMargin = 1 + (Number(env.TILIVE_MARGIN_PERCENT) || 35) / 100;
-  const imageMap = await getProductImageMap(env);
-  return list
-    .map((p) => {
-      const q = p.qty_values || null;
-      const isTi = re.test(String(p.name || ""));
-      const unit = Number(p.price) * (isTi ? tiMargin : baseMargin);
-      const isAmount = !!q && !Array.isArray(q);
-      return {
-        id: Number(p.id),
-        name: String(p.name || ""),
-        category: String(p.category_name || ""),
-        image: imageMap.get(Number(p.id)) || String(p.image || p.icon || p.img || ""),
-        is_tilive: isTi,
-        unit_price: unit,
-        is_amount: isAmount,
-        min: isAmount ? Number(q.min) || 1 : 1,
-        max: isAmount ? Number(q.max) || null : 1,
-        params: Array.isArray(p.params) ? p.params.map(String) : [],
-        available:
-          !Array.isArray(q) && // كميات محددة بقائمة: غير مدعومة حالياً
-          p.available !== false && p.available !== 0 && p.available !== "0" &&
-          Number.isFinite(unit) && unit > 0
-      };
-    });
-}
-const getTiLiveProducts = getProducts; // اسم قديم (توافق)// ---------- الربط التلقائي مع المزود ----------
-async function supplierGet(env, path) {
-  const r = await fetch(SUPPLIER + path, {
-    headers: { "api-token": env.TARTOUSI_API_TOKEN, Accept: "application/json" },
-    signal: AbortSignal.timeout(20000)
-  });
-  let j = null;
-  try { j = await r.json(); } catch (e) {}
-  return { ok: r.ok, http: r.status, json: j };
-}
-// يرسل الطلب للمزود ويرجع نتيجة موحّدة: completed | processing | rejected | unknown
-async function sendToSupplier(env, o) {
-  const qs = new URLSearchParams({
-    qty: String(o.qty),
-    order_uuid: String(o.supplier_uuid)
-  });
-  if (o.player_id) qs.set("playerId", String(o.player_id));
-  let r;
-  try {
-    r = await supplierGet(env, "/client/api/newOrder/" + encodeURIComponent(o.product_id) + "/params?" + qs.toString());
-  } catch (e) {
-    return { kind: "unknown", note: "تعذر الاتصال بالمزود" };
-  }
-  const d = r.json;
-  if (d && d.status === "OK" && d.data) {
-    const s = String(d.data.status || "").toLowerCase();
-    const base = {
-      supplier_order_id: d.data.order_id ? String(d.data.order_id) : null,
-      reply: d.data.replay_api ? JSON.stringify(d.data.replay_api) : null
-    };
-    if (s === "accept") return { kind: "completed", ...base };
-    if (s === "reject") return { kind: "rejected", note: "رفض المزود الطلب", ...base };
-    return { kind: "processing", ...base };
-  }
-  const code = Number(d && (d.code ?? d.error_code ?? (d.data && d.data.code)));
-  const msg = String((d && (d.message || d.error || (d.data && d.data.message))) || "");
-  if (!d || r.http >= 500 || [111, 114, 500, 130].includes(code)) {
-    return { kind: "unknown", note: "رد غير واضح من المزود (" + (code || r.http) + ") " + msg };
-  }
-  return { kind: "rejected", code, note: "رفض المزود (" + (code || r.http) + ") " + msg };
-}
-const OPEN = "('pending','processing')";
-// يغلق الطلب حسب النتيجة (آمن ضد التكرار: لا يعمل إلا على طلب مفتوح)
-async function settleOrder(env, id, res) {
-  const now = Date.now();
-  if (res.kind === "completed") {
-    const r = await env.DB.prepare(
-      `UPDATE orders SET status='completed', decided_at=?2, supplier_order_id=COALESCE(?3, supplier_order_id),
-         supplier_reply=?4, supplier_note=NULL WHERE id=?1 AND status IN ${OPEN}`
-    ).bind(id, now, res.supplier_order_id || null, res.reply || null).run();
-    return r.meta.changes > 0;
-  }
-  if (res.kind === "processing") {
-    await env.DB.prepare(
-      `UPDATE orders SET status='processing', supplier_order_id=COALESCE(?2, supplier_order_id) WHERE id=?1 AND status IN ${OPEN}`
-    ).bind(id, res.supplier_order_id || null).run();
-    return false;
-  }
-  if (res.kind === "rejected") {
-    const r = await env.DB.batch([
-      env.DB.prepare(
-        `UPDATE members SET balance_micro = balance_micro +
-           (SELECT total_micro FROM orders WHERE id = ?1 AND status IN ${OPEN})
-         WHERE id = (SELECT user_id FROM orders WHERE id = ?1 AND status IN ${OPEN})`
-      ).bind(id),
-      env.DB.prepare(
-        `UPDATE orders SET status='refunded', decided_at=?2, supplier_note=?3 WHERE id=?1 AND status IN ${OPEN}`
-      ).bind(id, now, res.note || "رفض المزود")
-    ]);
-    return r[1].meta.changes > 0;
-  }
-  // unknown: يبقى مفتوحاً للمراجعة اليدوية
-  await env.DB.prepare(`UPDATE orders SET supplier_note=?2 WHERE id=?1 AND status IN ${OPEN}`)
-    .bind(id, res.note || "").run();
+    const r = await fetch(API + '/api/auth/' + (authMode === 'register' ? 'register' : 'login'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'فشل تسجيل الدخول');
+    state.token = data.token; lsSet('aloqab_token', data.token); state.me = data.user;
+    $('auth-pass').value = '';
+    enterApp();
+  } catch (e) { $('login-msg').textContent = e.message || 'تعذر الاتصال بالخادم'; }
+  submitting = false; $('auth-btn').disabled = false;
   return false;
 }
-// يفحص حالة الطلبات المفتوحة عند المزود (بالـ uuid) ويحدّثها
-async function syncOrders(env, ctx, userId) {
-  const sql = `SELECT id, supplier_uuid, user_id, product_name FROM orders
-    WHERE status IN ${OPEN} AND supplier_uuid IS NOT NULL ${userId ? "AND user_id = ?1" : ""}
-    ORDER BY id ASC LIMIT 8`;
-  const st = env.DB.prepare(sql);
-  const { results } = await (userId ? st.bind(userId) : st).all();
-  await Promise.all(results.map(async (o) => {
-    try {
-      const r = await supplierGet(env, "/client/api/check?orders=[" + o.supplier_uuid + "]&uuid=1");
-      const row = r.json && r.json.status === "OK" && Array.isArray(r.json.data) ? r.json.data[0] : null;
-      if (!row) return;
-      const s = String(row.status || "").toLowerCase();
-      const base = {
-        supplier_order_id: row.order_id ? String(row.order_id) : null,
-        reply: row.replay_api ? JSON.stringify(row.replay_api) : null
-      };
-      if (s === "accept") await settleOrder(env, o.id, { kind: "completed", ...base });
-      else if (s === "reject") {
-        const done = await settleOrder(env, o.id, { kind: "rejected", note: "رفض المزود الطلب", ...base });
-        if (done && ctx) ctx.waitUntil(tgSend(env, "↩️ المزود رفض الطلب #" + o.id + " (" + o.product_name + ") وتم استرجاع المبلغ للزبون تلقائياً"));
-      } else if (s === "wait") await settleOrder(env, o.id, { kind: "processing", ...base });
-    } catch (e) {}
-  }));
+function enterApp() {
+  $('login-screen').hidden = true; $('app').hidden = false; $('bottom-nav').hidden = false;
+  updateBalance(); switchTab('home');
+  loadImages(); loadProducts(); loadRate();
 }
-// ---------- الأقسام (من /client/api/content) ----------
-async function supplierContent(env, id) {
-  const r = await supplierGet(env, "/client/api/content/" + encodeURIComponent(id));
-  const j = r.json;
-  if (!j) throw new Error("content " + r.http);
-  return j.data && typeof j.data === "object" && !Array.isArray(j.data) ? j.data : j;
+function showLogin() {
+  $('login-screen').hidden = false; $('app').hidden = true; $('bottom-nav').hidden = true;
+  initLogin();
 }
-function imgUrl(v) {
-  v = String(v || "").trim();
-  if (!v) return "";
-  if (/^https?:\/\//i.test(v)) return v;
-  return "https://tartousi-store1.com/" + v.replace(/^\/+/, "");
+async function doLogout(callApi = true) {
+  if (callApi) { try { await api('/api/logout', { method: 'POST' }); } catch (e) {} }
+  state.token = ''; state.me = null; lsSet('aloqab_token', '');
+  showLogin();
 }
-function normCats(arr) {
-  return (Array.isArray(arr) ? arr : [])
-    .map((c) => ({
-      id: c.id,
-      name: String(c.name || c.title || ""),
-      image: imgUrl(c.image || c.icon || c.img)
-    }))
-    .filter((c) => c.id !== undefined && c.id !== null && c.name);
-}export default {
-  async fetch(request, env, ctx) {
-    env = withDb(env);
-    const cors = {
-      "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization",
-      Vary: "Origin"
-    };
-    const json = (data, status = 200) => Response.json(data, { status, headers: cors });
-    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
-    try {
-      if (!env.DB) return json({ error: "قاعدة البيانات DB غير مربوطة بالـ Worker" }, 500);
-      await ensureSchema(env);
-      const url = new URL(request.url);
-      const path = url.pathname;
-      const method = request.method;
-      // ---------- عام ----------
-      if (path === "/api/config" && method === "GET") {
-        return json({
-          whatsapp: env.WHATSAPP_NUMBER || "",
-          minDepositUsd: MIN_DEPOSIT_USD
-        });
-      }
-      if ((path === "/api/auth/register" || path === "/api/auth/login") && method === "POST") {
-        const body = await readJson(request);
-        const username = String(body.username || "").trim();
-        const password = String(body.password || "");
-        if (!USERNAME_RE.test(username)) {
-          return json({ error: "اسم المستخدم 3 إلى 24 حرفاً (أحرف وأرقام و _ و . فقط)" }, 400);
-        }
-        if (password.length < 6 || password.length > 100) {
-          return json({ error: "كلمة المرور يجب أن تكون 6 أحرف على الأقل" }, 400);
-        }
-        let row;
-        if (path === "/api/auth/register") {
-          const salt = randHex(16);
-          const hash = await hashPassword(password, salt);
-          try {
-            await env.DB.prepare(
-              "INSERT INTO members (username, pass_salt, pass_hash, created_at) VALUES (?1, ?2, ?3, ?4)"
-            ).bind(username.toLowerCase(), salt, hash, Date.now()).run();
-          } catch (e) {
-            return json({ error: "اسم المستخدم مستخدم مسبقاً" }, 409);
-          }
-          row = await env.DB.prepare("SELECT * FROM members WHERE username = ?1").bind(username.toLowerCase()).first();
-        } else {
-          row = await env.DB.prepare("SELECT * FROM members WHERE username = ?1").bind(username.toLowerCase()).first();
-          const hash = await hashPassword(password, row ? row.pass_salt : "00".repeat(16));
-          if (!row || !safeEqual(hash, row.pass_hash)) return json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" }, 401);
-        }
-        const token = await startSession(env, row.id);
-        return json({
-          token,
-          user: { username: row.username, balance_usd: toUsd(row.balance_micro), is_admin: isAdmin(row, env) }
-        });
-      }
-      // ---------- يتطلب تسجيل دخول ----------
-      const user = await getUser(request, env);
-      if (!user) return json({ error: "يجب تسجيل الدخول" }, 401);
-      if (path === "/api/me" && method === "GET") {
-        return json({
-          username: user.username,
-          balance_usd: toUsd(user.balance_micro),
-          is_admin: isAdmin(user, env)
-        });
-      }
-      if (path === "/api/logout" && method === "POST") {
-        await env.DB.prepare("DELETE FROM sessions WHERE token = ?1").bind(user._token).run();
-        return json({ ok: true });
-      }
-      if (path === "/api/rate" && method === "GET") {
-        const rate = await getRate(env);
-        return json({ rate, min_syp: Math.ceil(MIN_DEPOSIT_USD * rate) });
-      }
-      if (path === "/api/pay-info" && method === "GET") {
-        const usdAcc = env.SHAMCASH_ACCOUNT_USD || "";
-        return json({
-          name: env.SHAMCASH_NAME || "",
-          usd_account: usdAcc,
-          syp_account: env.SHAMCASH_ACCOUNT_SYP || usdAcc,
-          whatsapp: env.WHATSAPP_NUMBER || "",
-          min_usd: MIN_DEPOSIT_USD
-        });
-      }
-      if (path === "/api/products" && method === "GET") {
-        ctx.waitUntil(refreshCatalogImages(env));
-        const products = await getTiLiveProducts(env);
-        return json({ products });
-      }
-      // ---------- الإيداع ----------
-      if (path === "/api/deposits" && method === "GET") {
-        const { results } = await env.DB.prepare(
-          `SELECT id, method, currency, amount, usd_micro, status, created_at
-           FROM deposits WHERE user_id = ?1 ORDER BY id DESC LIMIT 50`
-        ).bind(user.id).all();
-        return json({
-          deposits: results.map((d) => ({ ...d, usd: toUsd(d.usd_micro), usd_micro: undefined }))
-        });
-      }
-      if (path === "/api/deposits" && method === "POST") {
-        const body = await readJson(request);
-        const m = String(body.method || "");
-        let amount = Number(body.amount);
-        if (!["sham_usd", "sham_syp"].includes(m) || !Number.isFinite(amount) || amount <= 0) {
-          return json({ error: "بيانات الإيداع غير صحيحة" }, 400);
-        }
-        const txnRef = String(body.txn_ref || "").trim();
-        if (txnRef.length < 4 || txnRef.length > 64) {
-          return json({ error: "أدخل رقم العملية بشكل صحيح" }, 400);
-        }
-        const receipt = String(body.receipt || "");
-        if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt) || receipt.length > 900000) {
-          return json({ error: "أرفق صورة إيصال التحويل (صورة واضحة بحجم أقل من 600KB)" }, 400);
-        }
-        const pending = await env.DB.prepare(
-          "SELECT COUNT(*) AS c FROM deposits WHERE user_id = ?1 AND status = 'pending'"
-        ).bind(user.id).first();
-        if (pending && pending.c >= 5) {
-          return json({ error: "لديك 5 طلبات إيداع قيد المراجعة، انتظر تأكيدها أولاً" }, 429);
-        }
-        let currency, usd, rate = null;
-        if (m === "sham_usd") {
-          currency = "USD";
-          amount = Math.round(amount * 100) / 100;
-          if (amount < MIN_DEPOSIT_USD) return json({ error: "الحد الأدنى للإيداع 2 دولار" }, 400);
-          if (amount > MAX_DEPOSIT_USD) return json({ error: "المبلغ كبير جداً" }, 400);
-          usd = amount;
-        } else {
-          currency = "SYP";
-          rate = await getRate(env);
-          amount = Math.round(amount);
-          const minSyp = Math.ceil(MIN_DEPOSIT_USD * rate);
-          if (amount < minSyp) {
-            return json({ error: "الحد الأدنى للإيداع " + minSyp + " ل.س (ما يعادل 2 دولار)" }, 400);
-          }
-          usd = amount / rate;
-          if (usd > MAX_DEPOSIT_USD) return json({ error: "المبلغ كبير جداً" }, 400);
-        }
-        const usdMicro = Math.round(usd * 1e6);
-        const now = Date.now();
-        let ins;
-        try {
-          ins = await env.DB.prepare(
-            `INSERT INTO deposits (user_id, method, currency, amount, usd_micro, rate, status, created_at, txn_ref, receipt)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?9)`
-          ).bind(user.id, m, currency, amount, usdMicro, rate, now, txnRef, receipt).run();
-        } catch (e) {
-          return json({ error: "رقم العملية هذا مستخدم من قبل" }, 409);
-        }
-        ctx.waitUntil(tgSend(env,
-          "💰 طلب شحن جديد #" + ins.meta.last_row_id + "\nالمستخدم: " + user.username +
-          "\nالمبلغ: " + (currency === "USD" ? "$" + amount : amount + " ل.س") +
-          " (يعادل $" + usd.toFixed(2) + ")\nرقم العملية: " + txnRef, receipt));
-        return json({
-          deposit: {
-            id: ins.meta.last_row_id,
-            method: m,
-            currency,
-            amount,
-            usd,
-            rate,
-            status: "pending",
-            created_at: now
-          }
-        });
-      }      // ---------- الأقسام ----------
-      if (path === "/api/categories" && method === "GET") {
-        const d = await supplierContent(env, 0);
-        return json({ categories: normCats(d.categories || d.subcategories) });
-      }
-      if (path === "/api/category" && method === "GET") {
-        const id = String(url.searchParams.get("id") || "").trim();
-        if (!/^\d{1,9}$/.test(id)) return json({ error: "قسم غير صحيح" }, 400);
-        const d = await supplierContent(env, id);
-        const ids = new Set((Array.isArray(d.products) ? d.products : []).map((x) => Number(x.id)));
-        ctx.waitUntil(refreshCatalogImages(env));
-        const all = await getProducts(env);
-        return json({
-          categories: normCats(d.categories || d.subcategories),
-          products: all.filter((p) => ids.has(p.id))
-        });
-      }
-      // ---------- الطلبات ----------
-      if (path === "/api/orders" && method === "GET") {
-        await syncOrders(env, ctx, user.id);
-        const { results } = await env.DB.prepare(
-          `SELECT id, product_name, qty, player_id, total_micro, status, created_at, supplier_reply AS reply
-           FROM orders WHERE user_id = ?1 ORDER BY id DESC LIMIT 50`
-        ).bind(user.id).all();
-        return json({
-          orders: results.map((o) => ({ ...o, total_usd: toUsd(o.total_micro), total_micro: undefined }))
-        });
-      }
-      if (path === "/api/orders" && method === "POST") {
-        const body = await readJson(request);
-        const pid = Number(body.product_id);
-        const playerId = String(body.player_id || "").trim();
-        const products = await getProducts(env);
-        const p = products.find((x) => x.id === pid);
-        if (!p || !p.available) return json({ error: "المنتج غير متوفر حالياً" }, 400);
-        if (playerId.length > 200 || (p.params.length && !playerId)) return json({ error: "أدخل البيانات المطلوبة بشكل صحيح" }, 400);
-        const qty = p.is_amount ? Math.floor(Number(body.qty)) : 1;
-        if (!Number.isFinite(qty) || qty < p.min || (p.max && qty > p.max)) {
-          return json({ error: "الكمية يجب أن تكون بين " + p.min + " و " + (p.max || "∞") }, 400);
-        }
-        const total = Math.round(p.unit_price * qty * 1e6);
-        if (!Number.isFinite(total) || total <= 0) return json({ error: "سعر المنتج غير صالح" }, 400);
-        const now = Date.now();
-        const supplierUuid = crypto.randomUUID();
-        const res = await env.DB.batch([
-          env.DB.prepare(
-            "UPDATE members SET balance_micro = balance_micro - ?1 WHERE id = ?2 AND balance_micro >= ?1"
-          ).bind(total, user.id),
-          env.DB.prepare(
-            `INSERT INTO orders (user_id, product_id, product_name, qty, player_id, total_micro, status, created_at, supplier_uuid)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8 WHERE changes() = 1`
-          ).bind(user.id, p.id, p.name, qty, playerId, total, now, supplierUuid)
-        ]);
-        if (!res[1].meta.changes) return json({ error: "رصيدك غير كافٍ، اشحن رصيدك أولاً" }, 402);
-        const orderId = res[1].meta.last_row_id;
-        // إرسال الطلب للمزود تلقائياً
-        const sent = await sendToSupplier(env, {
-          product_id: p.id, qty, player_id: playerId, supplier_uuid: supplierUuid
-        });
-        await settleOrder(env, orderId, sent);
-        const finalRow = await env.DB.prepare("SELECT status FROM orders WHERE id = ?1").bind(orderId).first();
-        const fresh = await env.DB.prepare("SELECT balance_micro FROM members WHERE id = ?1").bind(user.id).first();
-        const icon = { completed: "✅", processing: "⏳", refunded: "↩️" }[finalRow && finalRow.status] || "⚠️";
-        let tgNote = "";
-        if (sent.kind === "completed") tgNote = "\nتم التنفيذ تلقائياً عند المزود";
-        else if (sent.kind === "processing") tgNote = "\nقيد التنفيذ عند المزود";
-        else if (sent.kind === "rejected") tgNote = "\nتم الرفض واسترجاع المبلغ للزبون: " + (sent.note || "");
-        else tgNote = "\n⚠️ يحتاج مراجعتك يدوياً: " + (sent.note || "");
-        ctx.waitUntil(tgSend(env,
-          icon + " طلب جديد #" + orderId + "\nالمستخدم: " + user.username +
-          "\nالمنتج: " + p.name + "\nالكمية: " + qty + "\nالـ ID: " + playerId +
-          "\nالإجمالي: $" + (total / 1e6).toFixed(5) + tgNote));
-        if (finalRow && finalRow.status === "refunded") {
-          return json({ error: "تعذر تنفيذ الطلب عند المزود وتم إرجاع المبلغ لرصيدك", balance_usd: toUsd(fresh.balance_micro) }, 502);
-        }
-        return json({
-          ok: true,
-          order_id: orderId,
-          status: finalRow ? finalRow.status : "pending",
-          balance_usd: toUsd(fresh.balance_micro)
-        });
-      }
-      // ---------- الأدمن ----------
-      if (path.startsWith("/api/admin/")) {
-        if (!isAdmin(user, env)) return json({ error: "غير مصرّح" }, 403);
-        if (path === "/api/admin/deposits" && method === "GET") {
-          const { results } = await env.DB.prepare(
-            `SELECT d.id, d.method, d.currency, d.amount, d.usd_micro, d.created_at, d.txn_ref, u.username
-             FROM deposits d JOIN members u ON u.id = d.user_id
-             WHERE d.status = 'pending' ORDER BY d.id ASC LIMIT 100`
-          ).all();
-          return json({ deposits: results.map((d) => ({ ...d, usd: toUsd(d.usd_micro), usd_micro: undefined })) });
-        }
-        if (path === "/api/admin/receipt" && method === "GET") {
-          const r = await env.DB.prepare("SELECT receipt FROM deposits WHERE id = ?1")
-            .bind(Number(url.searchParams.get("id"))).first();
-          return json({ receipt: (r && r.receipt) || "" });
-        }
-        if (path === "/api/admin/rate" && method === "GET") {
-          const man = await env.DB.prepare("SELECT v, updated_at FROM meta WHERE k = 'rate_manual'").first();
-          return json({ manual: man ? Number(man.v) : null, current: await getRate(env) });
-        }
-        if (path === "/api/admin/rate" && method === "POST") {
-          const body = await readJson(request);
-          const v = Number(body.rate);
-          if (v === 0) {
-            await env.DB.prepare("DELETE FROM meta WHERE k = 'rate_manual'").run();
-          } else if (Number.isFinite(v) && v >= 1 && v <= 1000000) {
-            await env.DB.prepare(
-              `INSERT INTO meta (k, v, updated_at) VALUES ('rate_manual', ?1, ?2)
-               ON CONFLICT(k) DO UPDATE SET v = ?1, updated_at = ?2`
-            ).bind(String(v), Date.now()).run();
-          } else {
-            return json({ error: "أدخل سعر صرف صحيح" }, 400);
-          }
-          return json({ ok: true, current: await getRate(env) });
-        }
-        if (path === "/api/admin/content" && method === "GET") {
-          const d = await supplierContent(env, String(url.searchParams.get("id") || "0").replace(/\D/g, "") || "0");
-          return json({ keys: Object.keys(d), categories: (d.categories || []).slice(0, 3), products: (d.products || []).slice(0, 2) });
-        }
-        if (path === "/api/admin/supplier" && method === "GET") {
-          const r = await supplierGet(env, "/client/api/profile");
-          return json({ profile: r.json });
-        }
-        if (path === "/api/admin/orders" && method === "GET") {
-          await syncOrders(env, ctx, null);
-          const { results } = await env.DB.prepare(
-            `SELECT o.id, o.product_name, o.qty, o.player_id, o.total_micro, o.created_at, o.status, o.supplier_note, u.username
-             FROM orders o JOIN members u ON u.id = o.user_id
-             WHERE o.status IN ('pending','processing') ORDER BY o.id ASC LIMIT 100`
-          ).all();
-          return json({ orders: results.map((o) => ({ ...o, total_usd: toUsd(o.total_micro), total_micro: undefined })) });
-        }
-        if (path === "/api/admin/find" && method === "GET") {
-          const q = String(url.searchParams.get("q") || "").toLowerCase();
-          const list = await supplierProducts(env);
-          return json({
-            products: list
-              .filter((p) => String(p.name || "").toLowerCase().includes(q))
-              .slice(0, 50)
-              .map((p) => ({ id: p.id, name: p.name, price: p.price, available: p.available }))
-          });
-        }
-        if (method === "POST") {
-          const body = await readJson(request);
-          const id = Number(body.id);
-          const now = Date.now();
-          if (!Number.isFinite(id)) return json({ error: "رقم غير صحيح" }, 400);
-          if (path === "/api/admin/deposits/approve") {
-            const r = await env.DB.batch([
-              env.DB.prepare(
-                `UPDATE members SET balance_micro = balance_micro +
-                   (SELECT usd_micro FROM deposits WHERE id = ?1 AND status = 'pending')
-                 WHERE id = (SELECT user_id FROM deposits WHERE id = ?1 AND status = 'pending')`
-              ).bind(id),
-              env.DB.prepare(
-                `UPDATE deposits SET status = 'approved', decided_at = ?2, decided_by = ?3
-                 WHERE id = ?1 AND status = 'pending'`
-              ).bind(id, now, user.username)
-            ]);
-            if (!r[1].meta.changes) return json({ error: "الطلب غير موجود أو تمت معالجته" }, 409);
-            return json({ ok: true });
-          }
-          if (path === "/api/admin/deposits/reject") {
-            const r = await env.DB.prepare(
-              `UPDATE deposits SET status = 'rejected', decided_at = ?2, decided_by = ?3
-               WHERE id = ?1 AND status = 'pending'`
-            ).bind(id, now, user.username).run();
-            if (!r.meta.changes) return json({ error: "الطلب غير موجود أو تمت معالجته" }, 409);
-            return json({ ok: true });
-          }
-          if (path === "/api/admin/orders/complete") {
-            const r = await env.DB.prepare(
-              "UPDATE orders SET status = 'completed', decided_at = ?2 WHERE id = ?1 AND status IN ('pending','processing')"
-            ).bind(id, now).run();
-            if (!r.meta.changes) return json({ error: "الطلب غير موجود أو تمت معالجته" }, 409);
-            return json({ ok: true });
-          }
-          if (path === "/api/admin/orders/refund") {
-            const r = await env.DB.batch([
-              env.DB.prepare(
-                `UPDATE members SET balance_micro = balance_micro +
-                   (SELECT total_micro FROM orders WHERE id = ?1 AND status IN ('pending','processing'))
-                 WHERE id = (SELECT user_id FROM orders WHERE id = ?1 AND status IN ('pending','processing'))`
-              ).bind(id),
-              env.DB.prepare(
-                "UPDATE orders SET status = 'refunded', decided_at = ?2 WHERE id = ?1 AND status IN ('pending','processing')"
-              ).bind(id, now)
-            ]);
-            if (!r[1].meta.changes) return json({ error: "الطلب غير موجود أو تمت معالجته" }, 409);
-            return json({ ok: true });
-          }
-        }
-      }
-      return json({ error: "المسار غير موجود" }, 404);
-    } catch (e) {
-      return json({ error: "خطأ في الخادم", detail: String((e && e.message) || e) }, 500);
+async function boot() {
+  state.token = lsGet('aloqab_token');
+  if (state.token) {
+    try { state.me = await api('/api/me'); enterApp(); return; } catch (e) { state.token = ''; lsSet('aloqab_token', ''); }
+  }
+  showLogin();
+}
+function updateBalance() { $('balance-label').textContent = '$ ' + (state.me ? Number(state.me.balance_usd).toFixed(2) : '0.00'); }
+async function refreshMe() { try { state.me = await api('/api/me'); updateBalance(); } catch (e) {} }
+
+/* ===== المنتجات ===== */
+async function loadProducts() {
+  state.productsLoading = true; state.productsError = '';
+  if (state.view === 'home') render();
+  try { state.products = (await api('/api/products')).products || []; }
+  catch (e) { state.productsError = e.message || 'تعذر تحميل المنتجات'; }
+  state.productsLoading = false;
+  if (state.view === 'home') render();
+  loadCategories();
+}
+async function loadCategories() {
+  try { state.browse.cats = (await api('/api/categories')).categories || []; }
+  catch (e) { state.browse.cats = []; }
+  if (state.view === 'home') renderGrid();
+}
+function localCats() {
+  return Array.from(new Set(state.products.map(p => p.category).filter(Boolean))).map(n => ({ id: 'n:' + n, name: n, image: '' }));
+}
+async function openCategory(id, name, image) {
+  const b = state.browse;
+  b.stack.push({ id, name, image: image || '' }); b.cur = null; b.loading = true; renderGrid();
+  window.scrollTo({ top: 0 });
+  let cur = { categories: [], products: [] };
+  if (String(id).startsWith('n:')) {
+    cur.products = state.products.filter(p => p.category === name);
+  } else {
+    try { cur = await api('/api/category?id=' + encodeURIComponent(id)); } catch (e) { showToast(e.message); }
+    if (!(cur.products || []).length && !(cur.categories || []).length) {
+      cur.products = state.products.filter(p => p.category && p.category.toLowerCase() === String(name).toLowerCase());
     }
   }
-};
+  if (b.stack.length && b.stack[b.stack.length - 1].id === id) { b.cur = cur; b.loading = false; if (state.view === 'home') renderGrid(); }
+}
+function backCategory() {
+  const b = state.browse; b.stack.pop(); b.cur = null; b.loading = false;
+  const top = b.stack[b.stack.length - 1];
+  if (top) { const t = b.stack.pop(); openCategory(t.id, t.name, t.image); } else renderGrid();
+}
+async function loadImages() {
+  try { state.images = (await api('/api/images')).images || {}; } catch (e) { state.images = {}; }
+}
+function imgSrc(key) {
+  return state.images[key] ? API + '/api/img?k=' + encodeURIComponent(key) + '&v=' + state.images[key] : '';
+}
+function camBtn(key) {
+  return state.me && state.me.is_admin ? `<button class="cam-btn" title="تغيير الصورة" onclick="pickImage(event,'${key}')">📷</button>` : '';
+}
+function pickImage(ev, key) {
+  ev.stopPropagation(); ev.preventDefault();
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    try {
+      const data = await squareJpeg(f, 256);
+      await api('/api/admin/image', { method: 'POST', body: { key, data } });
+      state.images[key] = Date.now(); showToast('تم حفظ الصورة');
+      if (state.view === 'home') renderGrid();
+    } catch (e) { showToast(e.message || 'تعذر رفع الصورة'); }
+  };
+  inp.click();
+}
+function squareJpeg(file, size) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const x = c.getContext('2d'), m = Math.min(img.width, img.height);
+      x.fillStyle = '#0d0917'; x.fillRect(0, 0, size, size);
+      x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, size, size);
+      URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('تعذر قراءة الصورة')); };
+    img.src = url;
+  });
+}
+function catTile(c) {
+  const ini = Array.from(String(c.name).trim())[0] || '?';
+  const iniHtml = `<span class="ini">${esc(ini.toUpperCase())}</span>`;
+  const src = imgSrc('c' + c.id) || c.image;
+  const img = src ? `<img loading="lazy" src="${esc(src)}" alt="" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(iniHtml)}">` : '';
+  const cam = /^\d+$/.test(String(c.id)) ? camBtn('c' + c.id) : '';
+  return `<div class="cat-tile" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-img="${esc(src || '')}"><div class="cat-wrap">${cam}<div class="cat-img">${img || iniHtml}</div></div><span class="cat-name">${esc(c.name)}</span></div>`;
+}
+async function loadRate() { try { state.rate = await api('/api/rate'); if (state.view === 'wallet') render(); } catch (e) {} }
+
+function tiLogoSVG() {
+  return `<svg viewBox="0 0 100 100"><text x="50" y="58" text-anchor="middle" font-family="Cairo,sans-serif" font-weight="800" font-size="40" fill="#fff">Ti</text><text x="50" y="80" text-anchor="middle" font-family="Cairo,sans-serif" font-weight="700" font-size="17" fill="#ffe08a">.Live</text></svg>`;
+}
+function appLogoHTML() {
+  return `<div class="app-logo">${tiLogoSVG()}<img src="${esc(TILIVE_IMAGE)}" alt="Ti.Live" onerror="this.style.display='none'"></div>`;
+}
+function logoFor(p) {
+  const cam = camBtn('p' + p.id);
+  if (p.is_tilive && !imgSrc('p' + p.id)) return `<div class="logo-wrap">${cam}${appLogoHTML()}</div>`;
+  let h = 0; for (const c of String(p.name)) h = (h * 31 + c.codePointAt(0)) % 360;
+  const ini = Array.from(String(p.name).trim())[0] || '?';
+  const iniHtml = `<span class="ini">${esc(ini.toUpperCase())}</span>`;
+  const top = state.browse.stack[state.browse.stack.length - 1];
+  const src = imgSrc('p' + p.id) || p.image || (top && top.image) || '';
+  const img = src ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  return `<div class="logo-wrap">${cam}<div class="app-logo" style="background:hsl(${h} 55% 34%)">${iniHtml}${img}</div></div>`;
+}
+function byPrice(a, b) {
+  return (b.available - a.available) || (a.unit_price * a.min - b.unit_price * b.min) || a.name.localeCompare(b.name, undefined, { numeric: true });
+}
+function filteredProducts() {
+  const q = state.q.trim().toLowerCase();
+  return state.products
+    .filter(p => !q || p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q))
+    .sort(byPrice);
+}
+function renderGrid() {
+  const g = $('pgrid'); if (!g) return;
+  const crumb = $('crumb'), b = state.browse, q = state.q.trim();
+  const bindTiles = () => g.querySelectorAll('.cat-tile').forEach(t => t.onclick = () => openCategory(t.dataset.id, t.dataset.name, t.dataset.img));
+  g.className = 'products-grid';
+  if (q) {
+    crumb.innerHTML = '';
+    const list = filteredProducts();
+    g.innerHTML = list.length ? list.map(productCard).join('') : '<div class="state-box">لا توجد نتائج.</div>';
+    return;
+  }
+  if (!b.stack.length) {
+    crumb.innerHTML = '';
+    if (b.cats === null) { g.innerHTML = '<div class="state-box">جاري تحميل الأقسام...</div>'; return; }
+    const cats = b.cats.length ? b.cats : localCats();
+    g.className = 'cats-grid';
+    g.innerHTML = cats.map(catTile).join('');
+    bindTiles();
+    return;
+  }
+  const top = b.stack[b.stack.length - 1];
+  crumb.innerHTML = `<button class="back-btn" onclick="backCategory()">← رجوع</button><h3>${esc(top.name)}</h3>`;
+  if (b.loading || !b.cur) { g.innerHTML = '<div class="state-box">جاري التحميل...</div>'; return; }
+  const subs = b.cur.categories || [], prods = (b.cur.products || []).slice().sort(byPrice);
+  g.className = '';
+  g.innerHTML = (subs.length ? `<div class="sub-title">الأقسام الفرعية</div><div class="cats-grid">${subs.map(catTile).join('')}</div>` : '') +
+    (prods.length ? `${subs.length ? '<div class="sub-title">المنتجات</div>' : ''}<div class="products-grid">${prods.map(productCard).join('')}</div>` : (subs.length ? '' : '<div class="state-box">لا توجد منتجات في هذا القسم.</div>'));
+  g.querySelectorAll('.cat-tile').forEach(t => t.onclick = () => openCategory(t.dataset.id, t.dataset.name, t.dataset.img));
+}
+function productCard(p) {
+  const priceTxt = p.available ? (p.min > 1 ? 'من ' + money(p.unit_price * p.min) : money(p.unit_price)) : 'غير متوفر';
+  const minTxt = p.is_amount ? 'الحد الأدنى: ' + p.min : '';
+  return `<div class="product-card"><div>${logoFor(p)}<h3>${esc(p.name)}</h3><p class="product-cat">${esc(p.category || '')}</p></div><div><div class="product-price">${esc(priceTxt)}</div><p class="product-min">${esc(minTxt)}</p><button class="buy-btn" ${p.available ? '' : 'disabled'} onclick="openOrderModal(${Number(p.id)})">${p.available ? 'اطلب الشحن' : 'غير متوفر'}</button></div></div>`;
+}
+
+/* ===== العرض ===== */
+function render() {
+  const main = $('main-content');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const v = state.view;
+  const head = (title) => `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="switchTab('home')">← الرئيسية</button><h2 class="view-title">${title}</h2></div></div>`;
+
+  if (v === 'home') {
+    let body;
+    if (state.productsLoading) body = `<div class="state-box">جاري تحميل المنتجات...</div>`;
+    else if (state.productsError) body = `<div class="state-box"><div>${esc(state.productsError)}</div><button class="retry-btn" onclick="loadProducts()">إعادة المحاولة</button></div>`;
+    else if (!state.products.length) body = `<div class="state-box">لا توجد منتجات متاحة حالياً.</div>`;
+    else body = '';
+    if (body) { main.innerHTML = `<div class="products-grid">${body}</div>`; }
+    else {
+      main.innerHTML = `<div class="toolbar"><input class="sinput" id="psearch" type="search" placeholder="ابحث عن تطبيق أو لعبة..." value="${esc(state.q)}"></div><div id="crumb" class="crumb"></div><div class="products-grid" id="pgrid"></div>`;
+      $('psearch').oninput = (e) => { state.q = e.target.value; renderGrid(); };
+      renderGrid();
+    }
+    return;
+  }
+
+  if (v === 'wallet') {
+    $('nav-wallet').classList.add('active');
+    const dep = state.deposits.length ? state.deposits.map(d => `<div class="row"><div><strong>#${esc(d.id)} • ${d.currency === 'USD' ? '$' + Number(d.amount).toFixed(2) : Number(d.amount).toLocaleString('en') + ' ل.س'}</strong><div class="sub">${esc(fmtDate(d.created_at))} • يعادل ${money(d.usd)}</div></div>${badge(d.status)}</div>`).join('') : '<div style="text-align:center;color:var(--muted);padding:12px;font-size:13px">لا توجد عمليات شحن بعد.</div>';
+    main.innerHTML = head('المحفظة') + `
+      <div class="panel-card"><h3>الرصيد الحالي: <span style="color:#fff">${money(state.me.balance_usd)}</span></h3>
+        <div class="flabel" style="margin-top:0">اختر طريقة الشحن</div>
+        <button class="method-row" onclick="openPay('sham_usd')"><div class="sheet-ico">💵</div><div><strong>دولار شام كاش</strong><small>دولار أمريكي</small></div><span class="arrow">‹</span></button>
+        <button class="method-row" onclick="openPay('sham_syp')"><div class="sheet-ico" style="background:linear-gradient(135deg,#f59e0b,#ef4444)">🇸🇾</div><div><strong>ليرة شام كاش</strong><small>ليرة سورية جديدة</small></div><span class="arrow">‹</span></button>
+      </div>
+      <div class="panel-card"><h3>سجل الشحن</h3>${dep}</div>`;
+    return;
+  }
+
+  if (v === 'orders') {
+    $('nav-orders').classList.add('active');
+    main.innerHTML = head('طلباتي') + `<div class="panel-card">${state.orders.length ? state.orders.map(o => `<div class="row"><div><strong>${esc(o.product_name)}</strong><div class="sub">#${esc(o.id)} • الكمية ${esc(o.qty)} • الحساب: ${esc(o.player_id)}<br>${esc(fmtDate(o.created_at))}</div>${orderReply(o)}</div><div style="text-align:left"><div style="color:var(--gold);font-weight:800">${money(o.total_usd)}</div>${badge(o.status)}</div></div>`).join('') : '<div style="text-align:center;color:var(--muted);padding:16px">لا توجد طلبات بعد.</div>'}</div>`;
+    return;
+  }
+
+  if (v === 'account') {
+    $('nav-account').classList.add('active');
+    const m = state.me;
+    main.innerHTML = head('حسابي') + `<div class="panel-card"><div class="row"><span>اسم المستخدم</span><strong style="direction:ltr">${esc(m.username)}</strong></div><div class="row"><span>الرصيد</span><strong style="color:var(--gold)">${money(m.balance_usd)}</strong></div></div>${m.is_admin ? '<button class="ghost-btn" style="margin-bottom:10px" onclick="switchTab(\'admin\')">🛠️ لوحة الأدمن</button>' : ''}<button class="ghost-btn" onclick="doLogout()">تسجيل الخروج</button>`;
+    return;
+  }
+
+  if (v === 'admin' && state.me && state.me.is_admin) {
+    const a = state.admin;
+    const dep = a.deposits.length ? a.deposits.map(d => `<div class="row"><div><strong>#${esc(d.id)} • ${d.currency === 'USD' ? '$' + Number(d.amount).toFixed(2) : Number(d.amount).toLocaleString('en') + ' ل.س'}</strong><div class="sub">${esc(d.username)} • يعادل ${money(d.usd)}<br>رقم العملية: <span class="copy">${esc(d.txn_ref || '—')}</span><br>${esc(fmtDate(d.created_at))}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="ghost-btn" style="width:auto;padding:7px 10px;font-size:12px" onclick="viewReceipt(${Number(d.id)})">الإيصال</button><button class="ok-btn" onclick="adminAct('deposits/approve',${Number(d.id)})">تأكيد</button><button class="bad-btn" onclick="adminAct('deposits/reject',${Number(d.id)})">رفض</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات شحن معلّقة.</div>';
+    const ord = a.orders.length ? a.orders.map(o => `<div class="row"><div><strong>#${esc(o.id)} • ${esc(o.product_name)}</strong><div class="sub">الكمية ${esc(o.qty)} • ID: <span class="copy">${esc(o.player_id)}</span><br>${esc(o.username)} • ${money(o.total_usd)} • ${esc(STATUS[o.status] || o.status)}${o.supplier_note ? '<br>⚠️ ' + esc(o.supplier_note) : ''}</div></div><div style="display:flex;gap:6px"><button class="ok-btn" onclick="adminAct('orders/complete',${Number(o.id)})">تم</button><button class="bad-btn" onclick="adminAct('orders/refund',${Number(o.id)})">استرداد</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات معلّقة.</div>';
+    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="switchTab('account')">← حسابي</button><h2 class="view-title">لوحة الأدمن</h2></div><button class="back-btn" onclick="loadAdmin()">تحديث</button></div><div class="panel-card"><h3>سعر الصرف (دولار ← ليرة)</h3><div class="sub" style="margin-bottom:8px">السعر المعتمد حالياً: <strong>${a.rate ? esc(Number(a.rate.current).toLocaleString('en', { maximumFractionDigits: 2 })) : '…'}</strong> ل.س ${a.rate && a.rate.manual ? '(يدوي)' : '(تلقائي)'}</div><div style="display:flex;gap:8px"><input class="sinput" id="rateInput" type="number" inputmode="decimal" placeholder="مثال 161" style="flex:1;direction:ltr"><button class="ok-btn" onclick="saveRate()">حفظ</button></div><div class="sub" style="margin-top:6px">اكتب 0 للرجوع إلى السعر التلقائي.</div></div><div class="panel-card"><h3>فحص منتج عند المزود</h3><div style="display:flex;gap:8px"><input class="sinput" id="findInput" placeholder="اسم المنتج (مثال: syriatel)" style="flex:1"><button class="ok-btn" onclick="adminFind()">بحث</button></div><div id="findOut" class="sub" style="margin-top:8px;direction:ltr;text-align:left;word-break:break-all"></div></div><div class="panel-card"><h3>طلبات الشحن المعلّقة</h3>${dep}</div><div class="panel-card"><h3>طلبات المنتجات المعلّقة</h3>${ord}</div>`;
+    return;
+  }
+}
+
+async function switchTab(view) {
+  state.view = view; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  try {
+    if (view === 'home') { refreshMe(); }
+    if (view === 'wallet') { await refreshMe(); state.deposits = (await api('/api/deposits')).deposits || []; await loadRate(); if (state.view === 'wallet') render(); }
+    if (view === 'orders') { state.orders = (await api('/api/orders')).orders || []; if (state.view === 'orders') render(); }
+    if (view === 'admin') { await loadAdmin(); }
+  } catch (e) { showToast(e.message); }
+}
+async function loadAdmin() {
+  try {
+    const [d, o, r] = await Promise.all([api('/api/admin/deposits'), api('/api/admin/orders'), api('/api/admin/rate')]);
+    state.admin = { deposits: d.deposits || [], orders: o.orders || [], rate: r };
+    if (state.view === 'admin') render();
+  } catch (e) { showToast(e.message); }
+}
+async function adminFind() {
+  const q = ($('findInput') || {}).value || '', out = $('findOut'); if (!q.trim()) return;
+  out.textContent = '...';
+  try {
+    const r = await api('/api/admin/find?q=' + encodeURIComponent(q.trim()));
+    out.innerHTML = (r.products || []).map(p => `<div style="padding:6px 0;border-bottom:1px solid #1e2842">#${esc(p.id)} <b>${esc(p.name)}</b><br>price: ${esc(p.price)} • type: ${esc(p.type)} • available: ${esc(p.available)}<br>qty: ${esc(JSON.stringify(p.qty_values))}<br>params: ${esc(JSON.stringify(p.params))}</div>`).join('') || 'لا نتائج';
+  } catch (e) { out.textContent = e.message; }
+}
+async function saveRate() {
+  const v = Number(($('rateInput') || {}).value);
+  if (!Number.isFinite(v) || v < 0) { showToast('أدخل رقماً صحيحاً'); return; }
+  if (!confirm(v === 0 ? 'الرجوع إلى سعر الصرف التلقائي؟' : 'اعتماد سعر الصرف ' + v + ' ل.س لكل دولار؟')) return;
+  try { await api('/api/admin/rate', { method: 'POST', body: { rate: v } }); state.rate = null; showToast('تم حفظ السعر'); await loadAdmin(); }
+  catch (e) { showToast(e.message); }
+}
+async function adminAct(action, id) {
+  const label = { 'deposits/approve': 'تأكيد الشحن وإضافة الرصيد', 'deposits/reject': 'رفض طلب الشحن', 'orders/complete': 'تأكيد اكتمال الطلب', 'orders/refund': 'استرداد الطلب وإرجاع الرصيد' }[action];
+  if (!confirm(label + ' (#' + id + ')؟')) return;
+  try { await api('/api/admin/' + action, { method: 'POST', body: { id } }); showToast('تم'); await loadAdmin(); }
+  catch (e) { showToast(e.message); await loadAdmin(); }
+}
+
+/* ===== الإيداع (نافذة الدفع) ===== */
+state.pay = { method: 'sham_usd', receipt: '', done: null };
+state.payInfo = null;
+function fmtAmt(cur, a) { return cur === 'USD' ? '$' + Number(a).toFixed(2) : Number(a).toLocaleString('en') + ' ل.س'; }
+function copyText(t) {
+  const ok = () => showToast('تم النسخ');
+  if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(ok, () => fallbackCopy(t, ok)); }
+  else fallbackCopy(t, ok);
+}
+function fallbackCopy(t, cb) {
+  const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); cb(); } catch (e) { showToast('انسخ يدوياً'); }
+  document.body.removeChild(ta);
+}
+async function openPay(method) {
+  state.pay = { method, receipt: '', done: null };
+  try {
+    if (!state.payInfo) state.payInfo = await api('/api/pay-info');
+    if (method === 'sham_syp') await loadRate();
+  } catch (e) { showToast(e.message); return; }
+  renderPay();
+  $('pay-modal').classList.add('open');
+}
+function closePay() { $('pay-modal').classList.remove('open'); if (state.view === 'wallet') switchTab('wallet'); }
+function renderPay() {
+  const info = state.payInfo || {}, isSyp = state.pay.method === 'sham_syp';
+  const acc = isSyp ? info.syp_account : info.usd_account;
+  const minUsd = info.min_usd || 2;
+  const head = `<div class="sheet-head"><div class="sheet-ico" ${isSyp ? 'style="background:linear-gradient(135deg,#f59e0b,#ef4444)"' : ''}>${isSyp ? '🇸🇾' : '💵'}</div><div class="sheet-title"><h3>${isSyp ? 'ليرة شام كاش' : 'دولار شام كاش'}</h3><div>${isSyp ? 'ليرة سورية جديدة' : 'دولار أمريكي'}</div></div><button class="sheet-close" onclick="closePay()">✕</button></div>`;
+  if (state.pay.done) {
+    const d = state.pay.done;
+    const msg = `مرحباً، أرسلت طلب شحن رقم ${d.id} بمبلغ ${fmtAmt(d.currency, d.amount)}. اسم المستخدم: ${state.me.username}`;
+    const wa = info.whatsapp ? `<a class="wa-btn" target="_blank" rel="noopener" href="https://wa.me/${esc(info.whatsapp)}?text=${encodeURIComponent(msg)}">تواصل عبر واتساب</a>` : '';
+    $('pay-sheet').innerHTML = head + `<div class="sheet-body"><div class="done-box"><div class="big">✅</div><h4>تم إرسال طلب الشحن</h4><p>رقم الطلب: <b>#${esc(d.id)}</b><br>المبلغ: <b>${esc(fmtAmt(d.currency, d.amount))}</b> (يعادل ${money(d.usd)})<br>سيتم مراجعة الإيصال وإضافة الرصيد لحسابك بعد التأكد من التحويل.</p>${wa}<button class="ghost-btn" style="margin-top:12px" onclick="closePay()">حسناً</button></div></div>`;
+    return;
+  }
+  const minTxt = isSyp ? (state.rate ? 'الحد الأدنى: ' + Number(state.rate.min_syp).toLocaleString('en') + ' ل.س (≈ $' + minUsd + ')' : 'جاري جلب سعر الصرف...') : 'الحد الأدنى: $' + minUsd;
+  const rateTxt = isSyp && state.rate ? `<div class="ratebox">سعر الصرف: 1 دولار = ${Number(state.rate.rate).toLocaleString('en', { maximumFractionDigits: 2 })} ل.س • بدون عمولة</div>` : '';
+  const accBox = acc
+    ? `<div class="flabel" style="margin-top:0">اسم الحساب</div><div class="copyrow"><span>${esc(info.name || '—')}</span><button data-copy="${esc(info.name || '')}" onclick="copyText(this.dataset.copy)">⧉</button></div><div class="flabel">رقم الحساب / المحفظة</div><div class="copyrow"><span style="direction:ltr;text-align:right">${esc(acc)}</span><button data-copy="${esc(acc)}" onclick="copyText(this.dataset.copy)">⧉</button></div><p>انسخ بيانات الحساب وأجرِ التحويل، ثم ارفع صورة إشعار التحويل هنا وتأكد من كتابة رقم العملية بشكل صحيح حصراً.</p>`
+    : `<p style="margin:0;color:var(--bad)">حساب الاستلام غير مُعدّ حالياً. تواصل مع الدعم.</p>`;
+  $('pay-sheet').innerHTML = head + `<div class="sheet-body">
+      <div class="sbox"><h4>بيانات الحساب</h4>${accBox}</div>
+      <div class="sbox"><h4>تأكيد التحويل</h4>
+        <div class="flabel" style="margin-top:0">${isSyp ? 'المبلغ الذي قمت بتحويله (ل.س)' : 'المبلغ الذي قمت بتحويله ($)'}</div>
+        <input class="sinput" id="pay-amount" type="number" inputmode="decimal" placeholder="0.00" oninput="payPreview()">
+        <div class="ratebox" style="margin-top:6px">${esc(minTxt)}</div>
+        <div class="flabel">رقم العملية</div>
+        <input class="sinput" id="pay-txn" type="text" placeholder="رقم العملية كما يظهر في إشعار التحويل" autocomplete="off" maxlength="64">
+        <button class="upload" type="button" onclick="$('pay-file').click()">☁ إرفاق إيصال التحويل</button>
+        <input type="file" id="pay-file" accept="image/*" hidden onchange="pickReceipt(this)">
+        <img class="receipt-prev" id="pay-prev" alt="" hidden>
+        ${rateTxt}
+      </div></div>
+    <div class="sheet-foot"><div class="net"><small>الصافي الذي سيُضاف</small><strong id="pay-net">$0.00</strong></div><button class="buy-btn" id="pay-btn" ${acc ? '' : 'disabled'} onclick="submitPay()">إرسال طلب الشحن</button></div>`;
+}
+function payNetUsd() {
+  const v = Number(($('pay-amount') || {}).value) || 0;
+  if (state.pay.method === 'sham_syp') return state.rate && state.rate.rate ? v / state.rate.rate : 0;
+  return v;
+}
+function payPreview() { const el = $('pay-net'); if (el) el.textContent = money(payNetUsd()); }
+function pickReceipt(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  if (!/^image\//.test(f.type)) { showToast('اختر صورة فقط'); return; }
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    let max = 1280, q = 0.72, out = '';
+    for (let i = 0; i < 6; i++) {
+      const sc = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', q);
+      if (out.length < 600000) break;
+      max = Math.round(max * 0.8); q = Math.max(0.4, q - 0.1);
+    }
+    if (out.length >= 880000) { showToast('الصورة كبيرة جداً، اختر صورة أخرى'); return; }
+    state.pay.receipt = out;
+    const pv = $('pay-prev'); pv.src = out; pv.hidden = false;
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); showToast('تعذر قراءة الصورة'); };
+  img.src = url;
+}
+async function submitPay() {
+  if (submitting) return;
+  const amount = Number($('pay-amount').value), txn = $('pay-txn').value.trim(), isSyp = state.pay.method === 'sham_syp';
+  const minUsd = (state.payInfo && state.payInfo.min_usd) || 2;
+  if (!(amount > 0)) { showToast('أدخل المبلغ الذي حوّلته'); return; }
+  if (!isSyp && amount < minUsd) { showToast('الحد الأدنى للإيداع $' + minUsd); return; }
+  if (isSyp && state.rate && amount < state.rate.min_syp) { showToast('الحد الأدنى ' + Number(state.rate.min_syp).toLocaleString('en') + ' ل.س'); return; }
+  if (txn.length < 4) { showToast('أدخل رقم العملية'); return; }
+  if (!state.pay.receipt) { showToast('أرفق صورة إيصال التحويل'); return; }
+  submitting = true; $('pay-btn').disabled = true;
+  try {
+    const r = await api('/api/deposits', { method: 'POST', body: { method: state.pay.method, amount, txn_ref: txn, receipt: state.pay.receipt } });
+    state.pay.done = r.deposit; renderPay();
+  } catch (e) { showToast(e.message); const b = $('pay-btn'); if (b) b.disabled = false; }
+  submitting = false;
+}
+async function viewReceipt(id) {
+  try { const r = await api('/api/admin/receipt?id=' + Number(id)); if (!r.receipt) { showToast('لا يوجد إيصال'); return; } $('receipt-img').src = r.receipt; $('receipt-modal').classList.add('open'); }
+  catch (e) { showToast(e.message); }
+}
+
+/* ===== الطلب ===== */
+function openOrderModal(id) {
+  const p = state.products.find(x => x.id === id); if (!p || !p.available) return;
+  activeOrder = { p, qty: p.min };
+  $('modal-product-name').textContent = p.name;
+  $('order-fields').innerHTML = (p.params || []).map((l, i) =>
+    `<div class="field"><label>${esc(l)}</label><input type="text" class="ofield" autocomplete="off" placeholder="${esc('أدخل: ' + l)}"></div>`).join('');
+  const sel = $('order-qty-sel'), q = $('order-qty');
+  if (p.allowed) {
+    sel.innerHTML = p.allowed.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    sel.hidden = false; q.hidden = true;
+    $('qty-hint').textContent = 'اختر الكمية من القائمة';
+  } else {
+    sel.hidden = true; q.hidden = false;
+    q.min = p.min; if (p.max) q.max = p.max; else q.removeAttribute('max'); q.value = p.min;
+    $('qty-hint').textContent = 'الحد الأدنى: ' + p.min + (p.max ? ' • الحد الأعلى: ' + p.max : '');
+  }
+  $('qty-field').hidden = !(p.is_amount || p.allowed);
+  updateTotal();
+  $('order-modal').classList.add('open');
+}
+function currentQty() {
+  const p = activeOrder.p;
+  if (p.allowed) return Number($('order-qty-sel').value);
+  if (!p.is_amount) return 1;
+  let q = Math.floor(Number($('order-qty').value)) || p.min;
+  return q;
+}
+function updateTotal() {
+  if (!activeOrder) return;
+  const p = activeOrder.p;
+  let q = currentQty();
+  if (!p.allowed) { if (q < p.min) q = p.min; if (p.max && q > p.max) q = p.max; }
+  activeOrder.qty = q;
+  $('modal-product-price').textContent = 'الإجمالي: ' + money(p.unit_price * q);
+}
+function closeOrderModal() { $('order-modal').classList.remove('open'); }
+async function submitOrder() {
+  if (submitting || !activeOrder) return;
+  const p = activeOrder.p;
+  const fields = Array.from(document.querySelectorAll('#order-fields .ofield')).map(i => i.value.trim());
+  if (fields.some(v => !v)) { showToast('أدخل كل البيانات المطلوبة أولاً'); return; }
+  const qty = currentQty();
+  if (!qty || (!p.allowed && (qty < p.min || (p.max && qty > p.max)))) { showToast('الكمية خارج الحدود المسموحة'); return; }
+  const total = p.unit_price * qty;
+  if (state.me.balance_usd < total) { showToast('رصيدك غير كافٍ، اشحن رصيدك أولاً'); closeOrderModal(); switchTab('wallet'); return; }
+  submitting = true; $('order-submit').disabled = true;
+  try {
+    const r = await api('/api/orders', { method: 'POST', body: { product_id: p.id, qty, fields } });
+    state.me.balance_usd = r.balance_usd; updateBalance();
+    closeOrderModal(); showToast('تم تسجيل طلبك رقم ' + r.order_id); switchTab('orders');
+  } catch (e) { showToast(e.message); if (e.balance_usd != null) { state.me.balance_usd = e.balance_usd; updateBalance(); } }
+  submitting = false; $('order-submit').disabled = false;
+}
+
+boot();
+</script>
+</body>
+</html>
