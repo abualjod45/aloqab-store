@@ -335,6 +335,35 @@ function sortCategoriesByPrice(categories) {
     return diff || String(a.name || '').localeCompare(String(b.name || ''), 'ar');
   });
 }
+// ترتيب أقسام الصفحة الرئيسية مثل الصورة المرجعية.
+// الشبكة باتجاه RTL، لذلك يبدأ ترتيب عناصر كل صف من اليمين إلى اليسار.
+function sortMainCategories(categories) {
+  const patterns = [
+    /الألعاب|العاب|games?/i,
+    /التطبيقات|تطبيقات|chat\s*apps?/i,
+    /الرصيد|العملات|balance/i,
+    /حسابات\s*جاهزة|accounts?/i,
+    /السوشيال|سوشيال|social\s*media/i,
+    /البطاقات|بطاقات|digital\s*cards?/i,
+    /اشتراكات\s*الشاشة|اشتراكات\s*التلفزيون|tv\s*subscriptions?/i,
+    /توثيق\s*الحسابات|premium\s*activation/i,
+    /أدوات\s*السوفتوير|ادوات\s*السوفتوير|software/i,
+    /خدمات\s*السيرفر|السيرفر|server\s*service/i,
+    /قسم\s*vpn|vpn/i,
+    /الأرقام|ارقام|numbers?/i,
+    /برامج\s*التصميم|design\s*apps?/i,
+    /الذكاء\s*الاصطناعي|الذكاء\s*الاصطناعى|ai\s*apps?/i,
+    /adsl|مزودات/i,
+    /خدمات\s*الفواتير|bills?\s*payment/i,
+    /^العملات$|coins?/i
+  ];
+  const rank = name => {
+    const value = String(name || '').trim();
+    const index = patterns.findIndex(pattern => pattern.test(value));
+    return index < 0 ? patterns.length : index;
+  };
+  return (categories || []).slice().sort((a, b) => rank(a.name) - rank(b.name));
+}
 function localCats() {
   const cats = Array.from(new Set(state.products.map(p => p.category).filter(Boolean))).map(n => { const p = state.products.find(x => x.category === n && x.image); return { id: 'n:' + n, name: n, image: p ? p.image : '' }; });
   return sortCategoriesByPrice(cats);
@@ -399,7 +428,7 @@ function renderGrid() {
   if (!b.stack.length) {
     crumb.innerHTML = '';
     if (b.cats === null) { g.innerHTML = '<div class="state-box">جاري تحميل الأقسام...</div>'; return; }
-    const cats = sortCategoriesByPrice(b.cats.length ? b.cats : localCats());
+    const cats = sortMainCategories(b.cats.length ? b.cats : localCats());
     g.className = 'cats-grid';
     g.innerHTML = cats.map(catTile).join('');
     bindTiles();
