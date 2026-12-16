@@ -322,8 +322,22 @@ async function loadCategories() {
   catch (e) { state.browse.cats = []; }
   if (state.view === 'home') renderGrid();
 }
+function categoryMinPrice(categoryName) {
+  const prices = state.products
+    .filter(p => String(p.category || '').trim().toLowerCase() === String(categoryName || '').trim().toLowerCase())
+    .map(p => Number(p.unit_price))
+    .filter(price => Number.isFinite(price) && price > 0);
+  return prices.length ? Math.min(...prices) : Number.POSITIVE_INFINITY;
+}
+function sortCategoriesByPrice(categories) {
+  return (categories || []).slice().sort((a, b) => {
+    const diff = categoryMinPrice(a.name) - categoryMinPrice(b.name);
+    return diff || String(a.name || '').localeCompare(String(b.name || ''), 'ar');
+  });
+}
 function localCats() {
-  return Array.from(new Set(state.products.map(p => p.category).filter(Boolean))).map(n => { const p = state.products.find(x => x.category === n && x.image); return { id: 'n:' + n, name: n, image: p ? p.image : '' }; });
+  const cats = Array.from(new Set(state.products.map(p => p.category).filter(Boolean))).map(n => { const p = state.products.find(x => x.category === n && x.image); return { id: 'n:' + n, name: n, image: p ? p.image : '' }; });
+  return sortCategoriesByPrice(cats);
 }
 async function openCategory(id, name) {
   const b = state.browse;
@@ -385,7 +399,7 @@ function renderGrid() {
   if (!b.stack.length) {
     crumb.innerHTML = '';
     if (b.cats === null) { g.innerHTML = '<div class="state-box">جاري تحميل الأقسام...</div>'; return; }
-    const cats = b.cats.length ? b.cats : localCats();
+    const cats = sortCategoriesByPrice(b.cats.length ? b.cats : localCats());
     g.className = 'cats-grid';
     g.innerHTML = cats.map(catTile).join('');
     bindTiles();
@@ -394,7 +408,7 @@ function renderGrid() {
   const top = b.stack[b.stack.length - 1];
   crumb.innerHTML = `<button class="back-btn" onclick="backCategory()">← رجوع</button><h3>${esc(top.name)}</h3>`;
   if (b.loading || !b.cur) { g.innerHTML = '<div class="state-box">جاري التحميل...</div>'; return; }
-  const subs = b.cur.categories || [], prods = (b.cur.products || []).slice().sort((x, y) => Number(x.unit_price || 0) - Number(y.unit_price || 0) || x.name.localeCompare(y.name));
+  const subs = sortCategoriesByPrice(b.cur.categories || []), prods = (b.cur.products || []).slice().sort((x, y) => Number(x.unit_price || 0) - Number(y.unit_price || 0) || x.name.localeCompare(y.name));
   g.className = '';
   g.innerHTML = (subs.length ? `<div class="sub-title">الأقسام الفرعية</div><div class="cats-grid">${subs.map(catTile).join('')}</div>` : '') +
     (prods.length ? `${subs.length ? '<div class="sub-title">المنتجات</div>' : ''}<div class="products-grid">${prods.map(productCard).join('')}</div>` : (subs.length ? '' : '<div class="state-box">لا توجد منتجات في هذا القسم.</div>'));
