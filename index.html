@@ -54,7 +54,12 @@
   .chips { display:flex; gap:8px; overflow-x:auto; padding:8px 0 4px; }
   .chip { flex:0 0 auto; background:var(--surface); border:1px solid var(--border); color:#fff; border-radius:999px; padding:6px 14px; font-family:inherit; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
   .chip.sel { border-color:var(--gold); color:var(--gold); }
-  .app-logo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#0d0917; }
+  .app-logo img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; padding:7px; background:#0d0917; }
+  .app-logo.has-image { background:#0d0917 !important; }
+  .param-field { margin-bottom:11px; }
+  .param-field label { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; }
+  .param-field input { width:100%; background:#0c101b; border:1px solid #283559; border-radius:10px; padding:11px 12px; color:#fff; font-family:inherit; font-size:14px; outline:none; }
+  .param-field input:focus { border-color:var(--gold); }
   .state-box { grid-column:1/-1; background:var(--surface); border:1px dashed #2d3c66; border-radius:14px; padding:26px 16px; text-align:center; color:var(--muted); font-size:14px; }
   .retry-btn { margin-top:10px; background:var(--primary); color:#fff; border:none; border-radius:8px; padding:7px 16px; font-family:inherit; font-weight:700; cursor:pointer; }
   .panel-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:12px; }
@@ -185,7 +190,7 @@
   <div class="modal-card">
     <div class="modal-head"><h3 id="modal-product-name">تأكيد الطلب</h3><button class="close-modal" onclick="closeOrderModal()">✕</button></div>
     <p id="modal-product-price" style="margin:0 0 12px;color:#fff;font-weight:800;font-size:15px"></p>
-    <div class="field"><label for="order-account-id" id="order-param-label">معرف الحساب</label><input type="text" id="order-account-id" autocomplete="off"></div>
+    <div id="order-params-fields"></div>
     <div class="field" id="qty-field">
       <label for="order-qty">الكمية</label>
       <input type="number" id="order-qty" inputmode="numeric" oninput="updateTotal()">
@@ -318,7 +323,7 @@ async function loadCategories() {
   if (state.view === 'home') renderGrid();
 }
 function localCats() {
-  return Array.from(new Set(state.products.map(p => p.category).filter(Boolean))).map(n => ({ id: 'n:' + n, name: n, image: '' }));
+  return Array.from(new Set(state.products.map(p => p.category).filter(Boolean))).map(n => { const p = state.products.find(x => x.category === n && x.image); return { id: 'n:' + n, name: n, image: p ? p.image : '' }; });
 }
 async function openCategory(id, name) {
   const b = state.browse;
@@ -354,6 +359,7 @@ function appLogoHTML() {
   return `<div class="app-logo">${tiLogoSVG()}<img src="${esc(TILIVE_IMAGE)}" alt="Ti.Live" onerror="this.style.display='none'"></div>`;
 }
 function logoFor(p) {
+  if (p.image) return `<div class="app-logo has-image"><img loading="lazy" src="${esc(p.image)}" alt="${esc(p.name)}" onerror="this.parentElement.classList.remove('has-image');this.remove()"></div>`;
   if (p.is_tilive) return appLogoHTML();
   let h = 0; for (const c of String(p.name)) h = (h * 31 + c.codePointAt(0)) % 360;
   const ini = Array.from(String(p.name).trim())[0] || '?';
@@ -363,7 +369,7 @@ function filteredProducts() {
   const q = state.q.trim().toLowerCase();
   return state.products
     .filter(p => !q || p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q))
-    .sort((a, b) => (b.is_tilive - a.is_tilive) || (b.available - a.available) || a.name.localeCompare(b.name));
+    .sort((a, b) => Number(a.unit_price || 0) - Number(b.unit_price || 0) || a.name.localeCompare(b.name));
 }
 function renderGrid() {
   const g = $('pgrid'); if (!g) return;
@@ -388,7 +394,7 @@ function renderGrid() {
   const top = b.stack[b.stack.length - 1];
   crumb.innerHTML = `<button class="back-btn" onclick="backCategory()">← رجوع</button><h3>${esc(top.name)}</h3>`;
   if (b.loading || !b.cur) { g.innerHTML = '<div class="state-box">جاري التحميل...</div>'; return; }
-  const subs = b.cur.categories || [], prods = (b.cur.products || []).slice().sort((x, y) => (y.is_tilive - x.is_tilive) || (y.available - x.available) || x.name.localeCompare(y.name));
+  const subs = b.cur.categories || [], prods = (b.cur.products || []).slice().sort((x, y) => Number(x.unit_price || 0) - Number(y.unit_price || 0) || x.name.localeCompare(y.name));
   g.className = '';
   g.innerHTML = (subs.length ? `<div class="sub-title">الأقسام الفرعية</div><div class="cats-grid">${subs.map(catTile).join('')}</div>` : '') +
     (prods.length ? `${subs.length ? '<div class="sub-title">المنتجات</div>' : ''}<div class="products-grid">${prods.map(productCard).join('')}</div>` : (subs.length ? '' : '<div class="state-box">لا توجد منتجات في هذا القسم.</div>'));
@@ -597,10 +603,11 @@ async function viewReceipt(id) {
 function openOrderModal(id) {
   const p = state.products.find(x => x.id === id); if (!p || !p.available) return;
   activeOrder = { p, qty: p.min };
-  const label = p.params && p.params.length ? p.params.join(' / ') : 'اختياري (اتركه فارغاً إن لم يطلب المنتج بيانات)';
   $('modal-product-name').textContent = p.name;
-  $('order-param-label').textContent = label;
-  const acc = $('order-account-id'); acc.value = ''; acc.placeholder = 'أدخل: ' + label;
+  const params = Array.isArray(p.params) ? p.params : [];
+  $('order-params-fields').innerHTML = params.length
+    ? params.map((label, i) => `<div class="param-field"><label for="order-param-${i}">${esc(label || ('البيان ' + (i + 1)))}</label><input id="order-param-${i}" type="text" data-param-index="${i}" autocomplete="off" placeholder="أدخل ${esc(label || ('البيان ' + (i + 1)))}"></div>`).join('')
+    : `<div class="param-field"><label for="order-param-0">معرف الحساب (إن لزم)</label><input id="order-param-0" type="text" data-param-index="0" autocomplete="off" placeholder="أدخل معرف الحساب"></div>`;
   const q = $('order-qty'); q.min = p.min; if (p.max) q.max = p.max; else q.removeAttribute('max'); q.value = p.min;
   $('qty-field').hidden = !p.is_amount;
   $('qty-hint').textContent = 'الحد الأدنى: ' + p.min + (p.max ? ' • الحد الأعلى: ' + p.max : '');
@@ -610,7 +617,7 @@ function openOrderModal(id) {
 function updateTotal() {
   if (!activeOrder) return;
   const p = activeOrder.p;
-  let q = p.is_amount ? (Math.floor(Number($('order-qty').value)) || p.min) : 1;
+  let q = p.is_amount ? (Number($('order-qty').value) || p.min) : 1;
   if (q < p.min) q = p.min; if (p.max && q > p.max) q = p.max;
   activeOrder.qty = q;
   $('modal-product-price').textContent = 'الإجمالي: ' + money(p.unit_price * q);
@@ -619,9 +626,12 @@ function closeOrderModal() { $('order-modal').classList.remove('open'); }
 async function submitOrder() {
   if (submitting || !activeOrder) return;
   const p = activeOrder.p;
-  const player = $('order-account-id').value.trim();
-  if (!player && p.params && p.params.length) { showToast('أدخل البيانات المطلوبة أولاً'); return; }
-  const qty = p.is_amount ? Math.floor(Number($('order-qty').value)) : 1;
+  const fields = Array.from($('order-params-fields').querySelectorAll('input[data-param-index]'));
+  const values = fields.map(x => x.value.trim());
+  if (fields.length && values.some(v => !v)) { showToast('أكمل جميع البيانات المطلوبة أولاً'); return; }
+  // يحافظ على عقد الـ API الحالي الذي يستقبل player_id واحداً، ويجمع القيم بالترتيب نفسه لحقول المزود.
+  const player = values.filter(Boolean).join(' | ');
+  const qty = p.is_amount ? Number($('order-qty').value) : 1;
   if (!qty || qty < p.min || (p.max && qty > p.max)) { showToast('الكمية خارج الحدود المسموحة'); return; }
   const total = p.unit_price * qty;
   if (state.me.balance_usd < total) { showToast('رصيدك غير كافٍ، اشحن رصيدك أولاً'); closeOrderModal(); switchTab('wallet'); return; }
