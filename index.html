@@ -290,7 +290,7 @@ async function submitAuth(ev) {
 function enterApp() {
   $('login-screen').hidden = true; $('app').hidden = false; $('bottom-nav').hidden = false;
   updateBalance(); switchTab('home');
-  loadImages(); loadProducts(); loadRate();
+  loadImages(); loadProducts(); loadRate(); initLogin();
 }
 function showLogin() {
   $('login-screen').hidden = false; $('app').hidden = true; $('bottom-nav').hidden = true;
@@ -308,7 +308,8 @@ async function boot() {
   }
   showLogin();
 }
-function openSupport() {
+async function openSupport() {
+  if (!(state.config && state.config.whatsapp)) { await initLogin(); }
   const wa = state.config && state.config.whatsapp;
   if (!wa) { showToast('الدعم غير متوفر حالياً'); return; }
   window.open('https://wa.me/' + encodeURIComponent(wa), '_blank', 'noopener');
