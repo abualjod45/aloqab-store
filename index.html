@@ -77,7 +77,7 @@
   .notice b { color:var(--gold); }
   .copy { direction:ltr; display:inline-block; background:#0c101b; border:1px solid #283559; border-radius:8px; padding:3px 8px; font-weight:700; user-select:all; }
   .wa-btn { display:block; text-align:center; text-decoration:none; background:#25d366; color:#04230f; font-weight:800; border-radius:10px; padding:11px; margin-top:10px; font-size:14px; }
-  .bottom-nav { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:640px; height:62px; background:linear-gradient(180deg,#3b1770 0%,#230e45 100%); display:flex; align-items:center; justify-content:space-around; z-index:50; box-shadow:0 -3px 16px rgba(0,0,0,.55); border-top:1px solid rgba(233,189,101,.45); }
+  .bottom-nav { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:640px; height:62px; background:linear-gradient(180deg,#3b1770 0%,#230e45 100%); display:grid; grid-template-columns:repeat(5,1fr); justify-items:center; align-items:center; z-index:50; box-shadow:0 -3px 16px rgba(0,0,0,.55); border-top:1px solid rgba(233,189,101,.45); }
   .nav-btn { background:none; border:none; color:rgba(255,255,255,.78); cursor:pointer; display:flex; flex-direction:column; align-items:center; padding:6px 12px; position:relative; font-family:inherit; }
   .nav-btn.active { color:#fff; }
   .nav-home-btn { width:54px; height:54px; border-radius:50%; background:linear-gradient(180deg,#9333ea 0%,#581c87 100%); border:4px solid var(--bg); color:var(--gold); display:flex; align-items:center; justify-content:center; margin-top:-24px; cursor:pointer; box-shadow:0 0 14px rgba(168,85,247,.5); }
@@ -182,6 +182,9 @@
   <button class="nav-btn" id="nav-account" onclick="switchTab('account')" aria-label="الحساب">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4 0-8 2-8 5v3h16v-3c0-3-4-5-8-5z"/></svg>
   </button>
+  <button class="nav-btn" id="nav-support" onclick="openSupport()" aria-label="الدعم">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1a9 9 0 0 0-9 9v7a3 3 0 0 0 3 3h1v-8H5v-2a7 7 0 0 1 14 0v2h-2v8h2v1h-5v2h5a3 3 0 0 0 3-3v-8a9 9 0 0 0-9-9z"/></svg>
+  </button>
 </nav>
 
 <div class="overlay" id="order-modal" onclick="if(event.target===this) closeOrderModal()">
@@ -228,10 +231,12 @@ function fmtDate(ms) { try { return new Date(Number(ms)).toLocaleString('ar-SY',
 function showToast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(showToast._t); showToast._t = setTimeout(() => t.classList.remove('show'), 3200); }
 const STATUS = { pending: 'قيد المراجعة', processing: 'قيد التنفيذ', approved: 'تمت الموافقة', rejected: 'مرفوض', completed: 'مكتمل', refunded: 'مسترد' };
 function orderReply(o) {
-  if (!o.reply) return '';
-  let t = o.reply;
-  try { t = JSON.parse(o.reply); t = JSON.stringify(t).replace(/[\[\]{}"]|replay:?/g, ' ').replace(/\s+/g, ' ').trim(); } catch (e) {}
-  return t ? `<div class="sub" style="color:var(--ok);word-break:break-all">النتيجة: ${esc(t)}</div>` : '';
+  const arr = Array.isArray(o.replies) ? o.replies : [];
+  if (!arr.length) return o.status === 'processing' ? '<div class="sub" style="color:var(--muted)">بانتظار رد المزود… يتحدّث تلقائياً</div>' : '';
+  return '<div style="margin-top:6px;padding:8px;border:1px dashed var(--ok);border-radius:10px;background:rgba(80,200,120,.08)">' +
+    '<div class="sub" style="color:var(--ok);margin-bottom:4px">🔑 بيانات الطلب</div>' +
+    arr.map(t => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:3px 0"><span class="copy" style="word-break:break-all;user-select:all">${esc(t)}</span><button class="ok-btn" style="padding:3px 10px;font-size:12px" data-copy="${esc(t)}" onclick="copyText(this.dataset.copy)">نسخ</button></div>`).join('') +
+    '</div>';
 }
 function badge(s) { return `<span class="badge b-${esc(s)}">${esc(STATUS[s] || s)}</span>`; }
 function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -302,6 +307,11 @@ async function boot() {
     try { state.me = await api('/api/me'); enterApp(); return; } catch (e) { state.token = ''; lsSet('aloqab_token', ''); }
   }
   showLogin();
+}
+function openSupport() {
+  const wa = state.config && state.config.whatsapp;
+  if (!wa) { showToast('الدعم غير متوفر حالياً'); return; }
+  window.open('https://wa.me/' + encodeURIComponent(wa), '_blank', 'noopener');
 }
 function updateBalance() { $('balance-label').textContent = '$ ' + (state.me ? Number(state.me.balance_usd).toFixed(2) : '0.00'); }
 async function refreshMe() { try { state.me = await api('/api/me'); updateBalance(); } catch (e) {} }
@@ -509,7 +519,7 @@ function render() {
   if (v === 'admin' && state.me && state.me.is_admin) {
     const a = state.admin;
     const dep = a.deposits.length ? a.deposits.map(d => `<div class="row"><div><strong>#${esc(d.id)} • ${d.currency === 'USD' ? '$' + Number(d.amount).toFixed(2) : Number(d.amount).toLocaleString('en') + ' ل.س'}</strong><div class="sub">${esc(d.username)} • يعادل ${money(d.usd)}<br>رقم العملية: <span class="copy">${esc(d.txn_ref || '—')}</span><br>${esc(fmtDate(d.created_at))}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="ghost-btn" style="width:auto;padding:7px 10px;font-size:12px" onclick="viewReceipt(${Number(d.id)})">الإيصال</button><button class="ok-btn" onclick="adminAct('deposits/approve',${Number(d.id)})">تأكيد</button><button class="bad-btn" onclick="adminAct('deposits/reject',${Number(d.id)})">رفض</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات شحن معلّقة.</div>';
-    const ord = a.orders.length ? a.orders.map(o => `<div class="row"><div><strong>#${esc(o.id)} • ${esc(o.product_name)}</strong><div class="sub">الكمية ${esc(o.qty)} • ID: <span class="copy">${esc(o.player_id)}</span><br>${esc(o.username)} • ${money(o.total_usd)} • ${esc(STATUS[o.status] || o.status)}${o.supplier_note ? '<br>⚠️ ' + esc(o.supplier_note) : ''}</div></div><div style="display:flex;gap:6px"><button class="ok-btn" onclick="adminAct('orders/complete',${Number(o.id)})">تم</button><button class="bad-btn" onclick="adminAct('orders/refund',${Number(o.id)})">استرداد</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات معلّقة.</div>';
+    const ord = a.orders.length ? a.orders.map(o => `<div class="row"><div><strong>#${esc(o.id)} • ${esc(o.product_name)}</strong><div class="sub">الكمية ${esc(o.qty)} • ID: <span class="copy">${esc(o.player_id)}</span><br>${esc(o.username)} • ${money(o.total_usd)} • ${esc(STATUS[o.status] || o.status)}${o.supplier_note ? '<br>⚠️ ' + esc(o.supplier_note) : ''}</div>${orderReply(o)}</div><div style="display:flex;gap:6px"><button class="ok-btn" onclick="adminAct('orders/complete',${Number(o.id)})">تم</button><button class="bad-btn" onclick="adminAct('orders/refund',${Number(o.id)})">استرداد</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات معلّقة.</div>';
     main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="switchTab('account')">← حسابي</button><h2 class="view-title">لوحة الأدمن</h2></div><button class="back-btn" onclick="loadAdmin()">تحديث</button></div><div class="panel-card"><h3>سعر الصرف (دولار ← ليرة)</h3><div class="sub" style="margin-bottom:8px">السعر المعتمد حالياً: <strong>${a.rate ? esc(Number(a.rate.current).toLocaleString('en', { maximumFractionDigits: 2 })) : '…'}</strong> ل.س ${a.rate && a.rate.manual ? '(يدوي)' : '(تلقائي)'}</div><div style="display:flex;gap:8px"><input class="sinput" id="rateInput" type="number" inputmode="decimal" placeholder="مثال 161" style="flex:1;direction:ltr"><button class="ok-btn" onclick="saveRate()">حفظ</button></div><div class="sub" style="margin-top:6px">اكتب 0 للرجوع إلى السعر التلقائي.</div></div><div class="panel-card"><h3>فحص منتج عند المزود</h3><div style="display:flex;gap:8px"><input class="sinput" id="findInput" placeholder="اسم المنتج (مثال: syriatel)" style="flex:1"><button class="ok-btn" onclick="adminFind()">بحث</button></div><div id="findOut" class="sub" style="margin-top:8px;direction:ltr;text-align:left;word-break:break-all"></div></div><div class="panel-card"><h3>طلبات الشحن المعلّقة</h3>${dep}</div><div class="panel-card"><h3>طلبات المنتجات المعلّقة</h3>${ord}</div>`;
     return;
   }
@@ -709,11 +719,20 @@ async function submitOrder() {
   try {
     const r = await api('/api/orders', { method: 'POST', body: { product_id: p.id, qty, fields } });
     state.me.balance_usd = r.balance_usd; updateBalance();
-    closeOrderModal(); showToast('تم تسجيل طلبك رقم ' + r.order_id); switchTab('orders');
+    closeOrderModal(); showToast((r.replies && r.replies.length ? 'تم التنفيذ ✅ ' : 'تم تسجيل طلبك ') + 'رقم ' + r.order_id); switchTab('orders');
   } catch (e) { showToast(e.message); if (e.balance_usd != null) { state.me.balance_usd = e.balance_usd; updateBalance(); } }
   submitting = false; $('order-submit').disabled = false;
 }
 
+// تحديث تلقائي لطلبات قيد التنفيذ (كل 20 ثانية وأنت في صفحة الطلبات)
+setInterval(async () => {
+  try {
+    if (state.view !== 'orders' || !state.token) return;
+    if (!state.orders.some(o => o.status === 'processing' || o.status === 'pending')) return;
+    state.orders = (await api('/api/orders')).orders || [];
+    if (state.view === 'orders') render();
+  } catch (e) {}
+}, 20000);
 boot();
 </script>
 </body>
