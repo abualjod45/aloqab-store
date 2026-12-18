@@ -151,6 +151,7 @@
       <div class="field"><input type="password" id="auth-pass" placeholder="كلمة المرور (6 أحرف على الأقل)" autocomplete="current-password" maxlength="100"></div>
       <button class="buy-btn" id="auth-btn" type="submit">تسجيل الدخول</button>
     </form>
+    <div id="google-wrap" hidden style="margin-top:14px"><div style="text-align:center;color:var(--muted);font-size:12px;margin-bottom:8px">أو</div><div id="google-btn" style="display:flex;justify-content:center"></div><div style="text-align:center;color:var(--muted);font-size:11px;margin-top:6px">إذا لم يعمل الزر افتح الرابط من متصفح Chrome</div></div>
     <button class="link-btn" id="auth-toggle" type="button" onclick="toggleAuthMode()">ليس لديك حساب؟ أنشئ حساباً جديداً</button>
     <div id="login-msg"></div>
   </div>
@@ -260,6 +261,41 @@ async function api(path, opts = {}) {
 let authMode = 'login';
 async function initLogin() {
   try { state.config = await (await fetch(API + '/api/config')).json(); } catch (e) {}
+  const id = state.config && state.config.googleClientId;
+  if (id && !state.token) { $('google-wrap').hidden = false; gsiRender('google-btn', googleLogin); }
+}
+let gsiLoading = null;
+function gsiLoad() {
+  if (window.google && google.accounts && google.accounts.id) return Promise.resolve(true);
+  if (gsiLoading) return gsiLoading;
+  gsiLoading = new Promise(res => {
+    const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+    sc.onload = () => res(true); sc.onerror = () => { gsiLoading = null; res(false); };
+    document.head.appendChild(sc);
+  });
+  return gsiLoading;
+}
+async function gsiRender(elId, cb) {
+  const id = state.config && state.config.googleClientId; if (!id) return;
+  if (!(await gsiLoad())) return;
+  try {
+    google.accounts.id.initialize({ client_id: id, callback: cb });
+    const el = $(elId); if (!el) return;
+    google.accounts.id.renderButton(el, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'ar', width: 260 });
+  } catch (e) {}
+}
+async function googleLogin(resp) {
+  try {
+    const r = await fetch(API + '/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'فشل الدخول بحساب Google');
+    state.token = data.token; lsSet('aloqab_token', data.token); state.me = data.user;
+    enterApp();
+  } catch (e) { $('login-msg').textContent = e.message; }
+}
+async function googleLink(resp) {
+  try { await api('/api/link-google', { method: 'POST', body: { credential: resp.credential } }); state.me.google_linked = true; showToast('تم ربط حساب Google ✅'); render(); }
+  catch (e) { showToast(e.message); }
 }
 function toggleAuthMode() {
   authMode = authMode === 'login' ? 'register' : 'login';
@@ -513,7 +549,8 @@ function render() {
   if (v === 'account') {
     $('nav-account').classList.add('active');
     const m = state.me;
-    main.innerHTML = head('حسابي') + `<div class="panel-card"><div class="row"><span>اسم المستخدم</span><strong style="direction:ltr">${esc(m.username)}</strong></div><div class="row"><span>الرصيد</span><strong style="color:var(--gold)">${money(m.balance_usd)}</strong></div></div><div class="panel-card"><h3>تغيير كلمة المرور</h3><input class="sinput" id="pw-old" type="password" placeholder="كلمة المرور الحالية" autocomplete="current-password" style="width:100%;margin-bottom:8px"><input class="sinput" id="pw-new" type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" autocomplete="new-password" style="width:100%;margin-bottom:8px"><button class="ok-btn" style="width:100%" onclick="changePassword()">حفظ كلمة المرور</button></div>${m.is_admin ? '<button class="ghost-btn" style="margin-bottom:10px" onclick="switchTab(\'admin\')">🛠️ لوحة الأدمن</button>' : ''}<button class="ghost-btn" onclick="doLogout()">تسجيل الخروج</button>`;
+    main.innerHTML = head('حسابي') + `<div class="panel-card"><div class="row"><span>اسم المستخدم</span><strong style="direction:ltr">${esc(m.username)}</strong></div><div class="row"><span>الرصيد</span><strong style="color:var(--gold)">${money(m.balance_usd)}</strong></div></div><div class="panel-card"><h3>حساب Google</h3>${m.google_linked ? '<div class="sub" style="color:var(--ok)">✅ حسابك مرتبط بـ Google</div>' : (state.config && state.config.googleClientId ? '<div class="sub" style="margin-bottom:8px">اربط حسابك بـ Google لتدخل به لاحقاً.</div><div id="google-link-btn" style="display:flex;justify-content:center"></div>' : '<div class="sub">غير مفعّل حالياً.</div>')}</div><div class="panel-card"><h3>تغيير كلمة المرور</h3><input class="sinput" id="pw-old" type="password" placeholder="كلمة المرور الحالية" autocomplete="current-password" style="width:100%;margin-bottom:8px"><input class="sinput" id="pw-new" type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" autocomplete="new-password" style="width:100%;margin-bottom:8px"><button class="ok-btn" style="width:100%" onclick="changePassword()">حفظ كلمة المرور</button></div>${m.is_admin ? '<button class="ghost-btn" style="margin-bottom:10px" onclick="switchTab(\'admin\')">🛠️ لوحة الأدمن</button>' : ''}<button class="ghost-btn" onclick="doLogout()">تسجيل الخروج</button>`;
+    if (!m.google_linked && state.config && state.config.googleClientId) gsiRender('google-link-btn', googleLink);
     return;
   }
 
