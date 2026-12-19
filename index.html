@@ -556,7 +556,7 @@ function render() {
 
   if (v === 'admin' && state.me && state.me.is_admin) {
     const a = state.admin;
-    const dep = a.deposits.length ? a.deposits.map(d => `<div class="row"><div><strong>#${esc(d.id)} • ${d.currency === 'USD' ? '$' + Number(d.amount).toFixed(2) : Number(d.amount).toLocaleString('en') + ' ل.س'}</strong><div class="sub">${esc(d.username)} • يعادل ${money(d.usd)}<br>رقم العملية: <span class="copy">${esc(d.txn_ref || '—')}</span><br>${esc(fmtDate(d.created_at))}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="ghost-btn" style="width:auto;padding:7px 10px;font-size:12px" onclick="viewReceipt(${Number(d.id)})">الإيصال</button><button class="ok-btn" onclick="adminAct('deposits/approve',${Number(d.id)})">تأكيد</button><button class="bad-btn" onclick="adminAct('deposits/reject',${Number(d.id)})">رفض</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات شحن معلّقة.</div>';
+    const dep = a.deposits.length ? a.deposits.map(d => `<div class="row"><div><strong>#${esc(d.id)} • ${d.currency === 'USD' ? '$' + Number(d.amount).toFixed(2) : Number(d.amount).toLocaleString('en') + ' ل.س'}</strong><div class="sub">${esc(d.username)} • يعادل ${money(d.usd)}<br>رقم العملية: <span class="copy">${esc(d.txn_ref || '—')}</span>${d.verify_note ? '<br><span style="color:var(--warn,#e9bd65)">⚠️ ' + esc(d.verify_note) + '</span>' : ''}<br>${esc(fmtDate(d.created_at))}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="ghost-btn" style="width:auto;padding:7px 10px;font-size:12px" onclick="viewReceipt(${Number(d.id)})">الإيصال</button><button class="ok-btn" onclick="adminAct('deposits/approve',${Number(d.id)})">تأكيد</button><button class="bad-btn" onclick="adminAct('deposits/reject',${Number(d.id)})">رفض</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات شحن معلّقة.</div>';
     const ord = a.orders.length ? a.orders.map(o => `<div class="row"><div><strong>#${esc(o.id)} • ${esc(o.product_name)}</strong><div class="sub">الكمية ${esc(o.qty)} • ID: <span class="copy">${esc(o.player_id)}</span><br>${esc(o.username)} • ${money(o.total_usd)} • ${esc(STATUS[o.status] || o.status)}${o.supplier_note ? '<br>⚠️ ' + esc(o.supplier_note) : ''}</div>${orderReply(o)}</div><div style="display:flex;gap:6px"><button class="ok-btn" onclick="adminAct('orders/complete',${Number(o.id)})">تم</button><button class="bad-btn" onclick="adminAct('orders/refund',${Number(o.id)})">استرداد</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات معلّقة.</div>';
     main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="switchTab('account')">← حسابي</button><h2 class="view-title">لوحة الأدمن</h2></div><button class="back-btn" onclick="loadAdmin()">تحديث</button></div><div class="panel-card"><h3>سعر الصرف (دولار ← ليرة)</h3><div class="sub" style="margin-bottom:8px">السعر المعتمد حالياً: <strong>${a.rate ? esc(Number(a.rate.current).toLocaleString('en', { maximumFractionDigits: 2 })) : '…'}</strong> ل.س ${a.rate && a.rate.manual ? '(يدوي)' : '(تلقائي)'}</div><div style="display:flex;gap:8px"><input class="sinput" id="rateInput" type="number" inputmode="decimal" placeholder="مثال 161" style="flex:1;direction:ltr"><button class="ok-btn" onclick="saveRate()">حفظ</button></div><div class="sub" style="margin-top:6px">اكتب 0 للرجوع إلى السعر التلقائي.</div></div><div class="panel-card"><h3>نسي زبون كلمة المرور؟</h3><div style="display:flex;gap:8px"><input class="sinput" id="resetUser" placeholder="اسم مستخدم الزبون" style="flex:1;direction:ltr"><button class="ok-btn" onclick="resetPw()">إعادة تعيين</button></div><div id="resetOut" class="sub" style="margin-top:8px"></div></div><div class="panel-card"><h3>أزرار تلغرام</h3><div class="sub" style="margin-bottom:8px">اضغط مرة واحدة لتفعيل الموافقة والرفض من داخل بوت تلغرام.</div><button class="ok-btn" onclick="tgSetup()">تفعيل أزرار تلغرام</button></div><div class="panel-card"><h3>فحص منتج عند المزود</h3><div style="display:flex;gap:8px"><input class="sinput" id="findInput" placeholder="اسم المنتج (مثال: syriatel)" style="flex:1"><button class="ok-btn" onclick="adminFind()">بحث</button></div><div id="findOut" class="sub" style="margin-top:8px;direction:ltr;text-align:left;word-break:break-all"></div></div><div class="panel-card"><h3>طلبات الشحن المعلّقة</h3>${dep}</div><div class="panel-card"><h3>طلبات المنتجات المعلّقة</h3>${ord}</div>`;
     return;
@@ -654,7 +654,7 @@ function renderPay() {
     const d = state.pay.done;
     const msg = `مرحباً، أرسلت طلب شحن رقم ${d.id} بمبلغ ${fmtAmt(d.currency, d.amount)}. اسم المستخدم: ${state.me.username}`;
     const wa = info.whatsapp ? `<a class="wa-btn" target="_blank" rel="noopener" href="https://wa.me/${esc(info.whatsapp)}?text=${encodeURIComponent(msg)}">تواصل عبر واتساب</a>` : '';
-    $('pay-sheet').innerHTML = head + `<div class="sheet-body"><div class="done-box"><div class="big">✅</div><h4>تم إرسال طلب الشحن</h4><p>رقم الطلب: <b>#${esc(d.id)}</b><br>المبلغ: <b>${esc(fmtAmt(d.currency, d.amount))}</b> (يعادل ${money(d.usd)})<br>سيتم مراجعة الإيصال وإضافة الرصيد لحسابك بعد التأكد من التحويل.</p>${wa}<button class="ghost-btn" style="margin-top:12px" onclick="closePay()">حسناً</button></div></div>`;
+    $('pay-sheet').innerHTML = head + `<div class="sheet-body"><div class="done-box"><div class="big">✅</div><h4>${d.status === 'approved' ? 'تم تأكيد الشحن' : 'تم إرسال طلب الشحن'}</h4><p>رقم الطلب: <b>#${esc(d.id)}</b><br>المبلغ: <b>${esc(fmtAmt(d.currency, d.amount))}</b> (يعادل ${money(d.usd)})<br>${d.status === 'approved' ? 'تمت إضافة الرصيد إلى حسابك تلقائياً ✅' : 'سيتم التحقق من التحويل وإضافة الرصيد لحسابك تلقائياً خلال دقائق، أو بعد مراجعة الإيصال.'}</p>${d.status === 'approved' ? '' : wa}<button class="ghost-btn" style="margin-top:12px" onclick="closePay()">حسناً</button></div></div>`;
     return;
   }
   const minTxt = isSyp ? (state.rate ? 'الحد الأدنى: ' + Number(state.rate.min_syp).toLocaleString('en') + ' ل.س (≈ $' + minUsd + ')' : 'جاري جلب سعر الصرف...') : 'الحد الأدنى: $' + minUsd;
@@ -717,7 +717,7 @@ async function submitPay() {
   submitting = true; $('pay-btn').disabled = true;
   try {
     const r = await api('/api/deposits', { method: 'POST', body: { method: state.pay.method, amount, txn_ref: txn, receipt: state.pay.receipt } });
-    state.pay.done = r.deposit; renderPay();
+    state.pay.done = r.deposit; renderPay(); if (r.deposit.status === 'approved') refreshMe();
   } catch (e) { showToast(e.message); const b = $('pay-btn'); if (b) b.disabled = false; }
   submitting = false;
 }
@@ -784,6 +784,12 @@ async function submitOrder() {
 // تحديث تلقائي لطلبات قيد التنفيذ (كل 20 ثانية وأنت في صفحة الطلبات)
 setInterval(async () => {
   try {
+    if (state.view === 'wallet' && state.token && (state.deposits || []).some(d => d.status === 'pending')) {
+      state.deposits = (await api('/api/deposits')).deposits || [];
+      await refreshMe();
+      if (state.view === 'wallet' && !$('pay-modal').classList.contains('open')) render();
+      return;
+    }
     if (state.view !== 'orders' || !state.token) return;
     if (!state.orders.some(o => o.status === 'processing' || o.status === 'pending')) return;
     state.orders = (await api('/api/orders')).orders || [];
