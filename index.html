@@ -159,7 +159,7 @@
 
 <div class="app-shell" id="app" hidden>
   <header class="top-bar">
-    <button class="brand-btn" onclick="switchTab('home')" title="الرئيسية">
+    <button class="brand-btn" onclick="navTo('home')" title="الرئيسية">
       <div class="brand-logo-wrap"><img src="./file_000000001c24824397da49318697802d.png" alt="ALOQAB" onerror="this.style.display='none'"></div>
       <span class="brand-name">ALOQAB</span>
     </button>
@@ -177,7 +177,7 @@
   <button class="nav-btn" id="nav-wallet" onclick="switchTab('wallet')" aria-label="المحفظة">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 7H5V5h14v2h2V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zm-2 8a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>
   </button>
-  <button class="nav-home-btn" onclick="switchTab('home')" aria-label="الرئيسية">
+  <button class="nav-home-btn" onclick="navTo('home')" aria-label="الرئيسية">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
   </button>
   <button class="nav-btn" id="nav-account" onclick="switchTab('account')" aria-label="الحساب">
@@ -208,7 +208,7 @@
   <div class="sheet" id="pay-sheet"></div>
 </div>
 
-<div class="overlay" id="receipt-modal" onclick="this.classList.remove('open')">
+<div class="overlay" id="receipt-modal" onclick="closeReceipt()">
   <img id="receipt-img" alt="إيصال">
 </div>
 
@@ -323,12 +323,49 @@ async function submitAuth(ev) {
   submitting = false; $('auth-btn').disabled = false;
   return false;
 }
+/* ===== زر الرجوع الفعلي بالهاتف: كل خطوة (قسم/تبويب/نافذة) تُسجَّل بسجل المتصفح ===== */
+const hist = []; let restoring = false; let afterPop = null;
+function topLayer() { return hist[hist.length - 1]; }
+function pushLayer(t) {
+  if (restoring) return;
+  hist.push(t);
+  try { history.pushState({ l: hist.length }, ''); } catch (e) {}
+}
+function closeModalsUI() { ['order-modal', 'pay-modal', 'receipt-modal'].forEach(id => { const el = $(id); if (el) el.classList.remove('open'); }); }
+function undoLayer(t) {
+  restoring = true;
+  try {
+    if (t === 'modal') { closeModalsUI(); if (state.view === 'wallet') switchTab('wallet'); }
+    else if (t === 'cat') _backCategory();
+    else if (t === 'tab') switchTab('home');
+  } finally { restoring = false; }
+}
+window.addEventListener('popstate', (e) => {
+  const L = (e.state && e.state.l) || 0;
+  if ($('app').hidden) { hist.length = 0; afterPop = null; return; }
+  if (L > hist.length) { try { history.replaceState({ l: hist.length }, ''); } catch (x) {} return; }
+  while (hist.length > L) undoLayer(hist.pop());
+  if (afterPop) { const f = afterPop; afterPop = null; f(); }
+});
+function navTo(view) {
+  if (view === 'home') { if (hist.length) history.go(-hist.length); else switchTab('home'); return; }
+  switchTab(view);
+}
+// يغلق النافذة ثم ينفّذ خطوة تالية بعد اكتمال الرجوع بالسجل
+function closeThen(fn) {
+  if (topLayer() === 'modal') { afterPop = fn; history.back(); }
+  else { closeModalsUI(); if (fn) fn(); }
+}
+function closeModalLayer() { if (topLayer() === 'modal') history.back(); else closeModalsUI(); }
+
 function enterApp() {
   $('login-screen').hidden = true; $('app').hidden = false; $('bottom-nav').hidden = false;
+  hist.length = 0; afterPop = null; try { history.replaceState({ l: 0 }, ''); } catch (e) {}
   updateBalance(); switchTab('home');
   loadImages(); loadProducts(); loadRate(); initLogin();
 }
 function showLogin() {
+  hist.length = 0; afterPop = null;
   $('login-screen').hidden = false; $('app').hidden = true; $('bottom-nav').hidden = true;
   initLogin();
 }
@@ -379,7 +416,7 @@ function localCats() {
 }
 async function openCategory(id, name, image) {
   const b = state.browse;
-  b.stack.push({ id, name, image: image || '' }); b.cur = null; b.loading = true; renderGrid();
+  b.stack.push({ id, name, image: image || '' }); b.cur = null; b.loading = true; pushLayer('cat'); renderGrid();
   window.scrollTo({ top: 0 });
   let cur = { categories: [], products: [] };
   if (String(id).startsWith('n:')) {
@@ -392,7 +429,8 @@ async function openCategory(id, name, image) {
   }
   if (b.stack.length && b.stack[b.stack.length - 1].id === id) { b.cur = cur; b.loading = false; if (state.view === 'home') renderGrid(); }
 }
-function backCategory() {
+function backCategory() { if (topLayer() === 'cat') history.back(); else _backCategory(); }
+function _backCategory() {
   const b = state.browse; b.stack.pop(); b.cur = null; b.loading = false;
   const top = b.stack[b.stack.length - 1];
   if (top) { const t = b.stack.pop(); openCategory(t.id, t.name, t.image); } else renderGrid();
@@ -510,7 +548,7 @@ function render() {
   const main = $('main-content');
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   const v = state.view;
-  const head = (title) => `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="switchTab('home')">← الرئيسية</button><h2 class="view-title">${title}</h2></div></div>`;
+  const head = (title) => `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="navTo('home')">← الرئيسية</button><h2 class="view-title">${title}</h2></div></div>`;
 
   if (v === 'home') {
     let body;
@@ -529,7 +567,7 @@ function render() {
 
   if (v === 'wallet') {
     $('nav-wallet').classList.add('active');
-    const dep = state.deposits.length ? state.deposits.map(d => `<div class="row"><div><strong>#${esc(d.id)} • ${d.currency === 'USD' ? '$' + Number(d.amount).toFixed(2) : Number(d.amount).toLocaleString('en') + ' ل.س'}</strong><div class="sub">${esc(fmtDate(d.created_at))} • يعادل ${money(d.usd)}</div></div>${badge(d.status)}</div>`).join('') : '<div style="text-align:center;color:var(--muted);padding:12px;font-size:13px">لا توجد عمليات شحن بعد.</div>';
+    const dep = state.deposits.length ? state.deposits.map(d => `<div class="row"><div><strong>#${esc(d.id)} • ${d.currency === 'USD' ? '$' + Number(d.amount).toFixed(2) : Number(d.amount).toLocaleString('en') + ' ل.س'}</strong><div class="sub">${esc(fmtDate(d.created_at))} • يعادل ${money(d.usd)}</div>${d.status === 'pending' && state.config && state.config.autoDeposit ? `<button class="ghost-btn" style="width:auto;padding:6px 12px;font-size:12px;margin-top:6px" onclick="recheckDeposit(${Number(d.id)})">تحقق الآن</button>` : ''}</div>${badge(d.status)}</div>`).join('') : '<div style="text-align:center;color:var(--muted);padding:12px;font-size:13px">لا توجد عمليات شحن بعد.</div>';
     main.innerHTML = head('المحفظة') + `
       <div class="panel-card"><h3>الرصيد الحالي: <span style="color:#fff">${money(state.me.balance_usd)}</span></h3>
         <div class="flabel" style="margin-top:0">اختر طريقة الشحن</div>
@@ -564,6 +602,7 @@ function render() {
 }
 
 async function switchTab(view) {
+  if (!restoring && view !== 'home' && state.view === 'home') pushLayer('tab');
   state.view = view; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
   try {
     if (view === 'home') { refreshMe(); }
@@ -600,6 +639,17 @@ async function resetPw() {
   try {
     const r = await api('/api/admin/reset-password', { method: 'POST', body: { username: u } });
     $('resetOut').innerHTML = 'كلمة المرور المؤقتة للحساب <strong>' + esc(r.username) + '</strong>:<br><span class="copy" style="font-size:18px;direction:ltr;display:inline-block;user-select:all">' + esc(r.password) + '</span> <button class="ok-btn" style="padding:3px 10px;font-size:12px" data-copy="' + esc(r.password) + '" onclick="copyText(this.dataset.copy)">نسخ</button><br>أرسلها للزبون وانصحه بتغييرها من (حسابي).';
+  } catch (e) { showToast(e.message); }
+}
+async function recheckDeposit(id) {
+  try {
+    const r = await api('/api/deposits/recheck', { method: 'POST', body: { id } });
+    if (r.status === 'approved') { showToast('تمت إضافة الرصيد ✅'); await refreshMe(); }
+    else if (r.state === 'mismatch') showToast('المبلغ المحوَّل لا يطابق المبلغ المدخل. تواصل مع الدعم');
+    else if (r.state === 'error') showToast('تعذر التحقق حالياً، سنراجع طلبك يدوياً');
+    else showToast('لم تظهر العملية بعد، تأكد من رقم العملية وحاول بعد قليل');
+    state.deposits = (await api('/api/deposits')).deposits || [];
+    if (state.view === 'wallet') render();
   } catch (e) { showToast(e.message); }
 }
 async function tgSetup() {
@@ -642,9 +692,10 @@ async function openPay(method) {
     if (method === 'sham_syp') await loadRate();
   } catch (e) { showToast(e.message); return; }
   renderPay();
-  $('pay-modal').classList.add('open');
+  pushLayer('modal'); $('pay-modal').classList.add('open');
 }
-function closePay() { $('pay-modal').classList.remove('open'); if (state.view === 'wallet') switchTab('wallet'); }
+function closePay() { closeModalLayer(); }
+function closeReceipt() { closeModalLayer(); }
 function renderPay() {
   const info = state.payInfo || {}, isSyp = state.pay.method === 'sham_syp';
   const acc = isSyp ? info.syp_account : info.usd_account;
@@ -722,7 +773,7 @@ async function submitPay() {
   submitting = false;
 }
 async function viewReceipt(id) {
-  try { const r = await api('/api/admin/receipt?id=' + Number(id)); if (!r.receipt) { showToast('لا يوجد إيصال'); return; } $('receipt-img').src = r.receipt; $('receipt-modal').classList.add('open'); }
+  try { const r = await api('/api/admin/receipt?id=' + Number(id)); if (!r.receipt) { showToast('لا يوجد إيصال'); return; } $('receipt-img').src = r.receipt; pushLayer('modal'); $('receipt-modal').classList.add('open'); }
   catch (e) { showToast(e.message); }
 }
 
@@ -745,7 +796,7 @@ function openOrderModal(id) {
   }
   $('qty-field').hidden = !(p.is_amount || p.allowed);
   updateTotal();
-  $('order-modal').classList.add('open');
+  pushLayer('modal'); $('order-modal').classList.add('open');
 }
 function currentQty() {
   const p = activeOrder.p;
@@ -762,7 +813,7 @@ function updateTotal() {
   activeOrder.qty = q;
   $('modal-product-price').textContent = 'الإجمالي: ' + money(p.unit_price * q);
 }
-function closeOrderModal() { $('order-modal').classList.remove('open'); }
+function closeOrderModal() { closeModalLayer(); }
 async function submitOrder() {
   if (submitting || !activeOrder) return;
   const p = activeOrder.p;
@@ -771,12 +822,12 @@ async function submitOrder() {
   const qty = currentQty();
   if (!qty || (!p.allowed && (qty < p.min || (p.max && qty > p.max)))) { showToast('الكمية خارج الحدود المسموحة'); return; }
   const total = p.unit_price * qty;
-  if (state.me.balance_usd < total) { showToast('رصيدك غير كافٍ، اشحن رصيدك أولاً'); closeOrderModal(); switchTab('wallet'); return; }
+  if (state.me.balance_usd < total) { showToast('رصيدك غير كافٍ، اشحن رصيدك أولاً'); closeThen(() => switchTab('wallet')); return; }
   submitting = true; $('order-submit').disabled = true;
   try {
     const r = await api('/api/orders', { method: 'POST', body: { product_id: p.id, qty, fields } });
     state.me.balance_usd = r.balance_usd; updateBalance();
-    closeOrderModal(); showToast((r.replies && r.replies.length ? 'تم التنفيذ ✅ ' : 'تم تسجيل طلبك ') + 'رقم ' + r.order_id); switchTab('orders');
+    closeThen(() => switchTab('orders')); showToast((r.replies && r.replies.length ? 'تم التنفيذ ✅ ' : 'تم تسجيل طلبك ') + 'رقم ' + r.order_id);
   } catch (e) { showToast(e.message); if (e.balance_usd != null) { state.me.balance_usd = e.balance_usd; updateBalance(); } }
   submitting = false; $('order-submit').disabled = false;
 }
