@@ -212,7 +212,9 @@
   <div class="modal-card">
     <div class="modal-head"><h3 id="modal-product-name">تأكيد الطلب</h3><button class="close-modal" onclick="closeOrderModal()">✕</button></div>
     <p id="modal-product-price" style="margin:0 0 12px;color:#fff;font-weight:800;font-size:15px"></p>
+    <div id="order-note2" class="pnote" hidden></div>
     <div id="order-note" class="pnote" hidden></div>
+    <button class="back-btn" id="order-note-admin" hidden onclick="editNoteFromOrder()" style="margin-bottom:10px">📝 ملاحظة هذا المنتج</button>
     <div id="order-fields"></div>
     <div class="field" id="qty-field">
       <label for="order-qty">الكمية</label>
@@ -222,6 +224,15 @@
     </div>
     <div class="hint" style="margin-bottom:10px;color:var(--muted);font-size:12px">يُخصم المبلغ من رصيدك مباشرة عند تسجيل الطلب.</div>
     <button class="buy-btn" id="order-submit" onclick="submitOrder()">تأكيد الطلب</button>
+  </div>
+</div>
+
+<div class="overlay" id="note-modal" onclick="if(event.target===this) closeModalLayer()">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="note-title">ملاحظة</h3><button class="close-modal" onclick="closeModalLayer()">✕</button></div>
+    <div class="hint" id="note-hint" style="margin-bottom:8px;color:var(--muted);font-size:12px;line-height:1.7"></div>
+    <textarea id="note-text" class="sinput" rows="6" maxlength="1000" style="width:100%;resize:vertical" placeholder="اكتب الملاحظة هنا..."></textarea>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="buy-btn" style="flex:1.4" onclick="saveNote(false)">حفظ</button><button class="back-btn" style="flex:1" onclick="saveNote(true)">حذف</button></div>
   </div>
 </div>
 
@@ -241,7 +252,7 @@ const API = 'https://aloqab-store.alylahsab.workers.dev';
 // ضع هنا مسار صورة تطبيق Ti.Live بعد رفعها بجانب الملف (مثال: './tilive.png')
 const TILIVE_IMAGE = './tilive.png';
 
-const state = { token: '', me: null, config: null, products: [], productsLoading: true, productsError: '', rate: null, cat: '', q: '', images: {}, browse: { cats: null, stack: [], cur: null, loading: false }, deposits: [], orders: [], view: 'home', depMethod: 'sham_usd', lastDeposit: null, admin: { deposits: [], orders: [], rate: null } };
+const state = { token: '', me: null, config: null, products: [], productsLoading: true, productsError: '', rate: null, cat: '', q: '', images: {}, notes: {}, browse: { cats: null, stack: [], cur: null, loading: false }, deposits: [], orders: [], view: 'home', depMethod: 'sham_usd', lastDeposit: null, admin: { deposits: [], orders: [], rate: null } };
 let activeOrder = null;
 let submitting = false;
 
@@ -352,7 +363,7 @@ function pushLayer(t) {
   hist.push(t);
   try { history.pushState({ l: hist.length }, ''); } catch (e) {}
 }
-function closeModalsUI() { ['order-modal', 'pay-modal', 'receipt-modal'].forEach(id => { const el = $(id); if (el) el.classList.remove('open'); }); }
+function closeModalsUI() { ['order-modal', 'pay-modal', 'receipt-modal', 'note-modal'].forEach(id => { const el = $(id); if (el) el.classList.remove('open'); }); }
 function undoLayer(t) {
   restoring = true;
   try {
@@ -383,7 +394,7 @@ function enterApp() {
   $('login-screen').hidden = true; $('app').hidden = false; $('bottom-nav').hidden = false;
   hist.length = 0; afterPop = null; try { history.replaceState({ l: 0 }, ''); } catch (e) {}
   updateBalance(); switchTab('home');
-  loadImages(); loadProducts(); loadRate(); initLogin();
+  loadImages(); loadProducts(); loadRate(); loadNotes(); initLogin();
 }
 function showLogin() {
   hist.length = 0; afterPop = null;
@@ -455,6 +466,53 @@ function _backCategory() {
   const b = state.browse; b.stack.pop(); b.cur = null; b.loading = false;
   const top = b.stack[b.stack.length - 1];
   if (top) { const t = b.stack.pop(); openCategory(t.id, t.name, t.image); } else renderGrid();
+}
+/* ===== ملاحظات الأقسام والمنتجات ===== */
+async function loadNotes() {
+  try { state.notes = (await api('/api/notes')).notes || {}; } catch (e) { state.notes = state.notes || {}; }
+}
+function noteFill(t, name) {
+  const nm = String(name || '');
+  const country = nm.replace(/^\s*(بلاي\s*ستيشن|بلايستيشن|playstation|ps)\s*/i, '').trim() || nm;
+  return String(t).replace(/\{country\}/gi, country).replace(/\{name\}/gi, nm);
+}
+// ملاحظة المنتج نفسه، وإلا أقرب ملاحظة لقسم يحتويه (بشرط فتحه من داخل القسم وليس من البحث)
+function noteContext(p) {
+  const n = state.notes || {}, b = state.browse;
+  if (n['p:' + p.id]) return { text: n['p:' + p.id], name: p.name };
+  const inCat = !state.q.trim() && b.stack.length && b.cur && (b.cur.products || []).some(x => Number(x.id) === Number(p.id));
+  if (inCat) {
+    const inner = b.stack[b.stack.length - 1].name;
+    for (let i = b.stack.length - 1; i >= 0; i--) { const t = n['c:' + b.stack[i].id]; if (t) return { text: t, name: inner }; }
+  }
+  return null;
+}
+let noteEdit = null;
+function openNoteEditor(kind, ref, name) {
+  noteEdit = { kind, ref: String(ref) };
+  $('note-title').textContent = (kind === 'c' ? 'ملاحظة القسم: ' : 'ملاحظة المنتج: ') + (name || '');
+  $('note-hint').textContent = kind === 'c'
+    ? 'تظهر للزبون عند شراء أي منتج داخل هذا القسم وأقسامه الفرعية. اكتب {country} وسيتحول لاسم القسم الفرعي (بدون كلمة بلاي ستيشن).'
+    : 'تظهر للزبون عند شراء هذا المنتج، وتغلب على ملاحظة القسم.';
+  $('note-text').value = (state.notes || {})[kind + ':' + ref] || '';
+  pushLayer('modal'); $('note-modal').classList.add('open');
+}
+function editNoteFromOrder() {
+  if (!activeOrder) return;
+  const id = activeOrder.p.id, name = activeOrder.p.name;
+  closeThen(() => openNoteEditor('p', id, name));
+}
+async function saveNote(del) {
+  if (!noteEdit) return;
+  const note = del ? '' : $('note-text').value.trim();
+  try {
+    await api('/api/admin/note', { method: 'POST', body: { kind: noteEdit.kind, ref: noteEdit.ref, note } });
+    state.notes = state.notes || {};
+    const key = noteEdit.kind + ':' + noteEdit.ref;
+    if (note) state.notes[key] = note; else delete state.notes[key];
+    closeModalLayer(); showToast(note ? 'تم حفظ الملاحظة ✅' : 'تم حذف الملاحظة');
+    if (state.view === 'home') renderGrid();
+  } catch (e) { showToast(e.message); }
 }
 async function loadImages() {
   try { state.images = (await api('/api/images')).images || {}; } catch (e) { state.images = {}; }
@@ -550,7 +608,9 @@ function renderGrid() {
     return;
   }
   const top = b.stack[b.stack.length - 1];
-  crumb.innerHTML = `<button class="back-btn" onclick="backCategory()">← رجوع</button><h3>${esc(top.name)}</h3>`;
+  const noteBtn = (state.me && state.me.is_admin && /^\d+$/.test(String(top.id)))
+    ? `<button class="back-btn" style="margin-inline-start:auto" onclick="openNoteEditor('c','${esc(top.id)}',${esc(JSON.stringify(top.name))})">📝 ${(state.notes || {})['c:' + top.id] ? 'تعديل الملاحظة' : 'ملاحظة'}</button>` : '';
+  crumb.innerHTML = `<button class="back-btn" onclick="backCategory()">← رجوع</button><h3>${esc(top.name)}</h3>${noteBtn}`;
   if (b.loading || !b.cur) { g.innerHTML = '<div class="state-box">جاري التحميل...</div>'; return; }
   const subs = b.cur.categories || [], prods = (b.cur.products || []).slice().sort(byPrice);
   g.className = '';
@@ -811,17 +871,31 @@ async function viewReceipt(id) {
 }
 
 /* ===== الطلب ===== */
+const PARAM_LABELS = { player_id: 'معرّف اللاعب (Player ID)', zone_id: 'المنطقة / السيرفر (Zone)', server_id: 'السيرفر (Server)', user_id: 'معرّف المستخدم (User ID)' };
+function paramLabel(l) { return PARAM_LABELS[String(l).toLowerCase()] || l; }
 function openOrderModal(id) {
   const p = state.products.find(x => x.id === id); if (!p || !p.available) return;
   activeOrder = { p, qty: p.min };
   $('modal-product-name').textContent = p.name;
+  const nb2 = $('order-note2'), nc = noteContext(p);
+  if (nb2) {
+    if (nc) { nb2.innerHTML = '<b>⚠️ ملاحظة مهمة</b>'; nb2.appendChild(document.createTextNode(noteFill(nc.text, nc.name))); nb2.hidden = false; }
+    else { nb2.textContent = ''; nb2.hidden = true; }
+  }
+  const nab = $('order-note-admin'); if (nab) nab.hidden = !(state.me && state.me.is_admin);
   const nb = $('order-note');
   if (nb) {
     if (state.me && state.me.is_admin && p.note) { nb.innerHTML = '<b>ملاحظة المنتج من المزود (تظهر لك أنت فقط حالياً)</b>'; nb.appendChild(document.createTextNode(p.note)); nb.hidden = false; }
     else { nb.textContent = ''; nb.hidden = true; }
   }
-  $('order-fields').innerHTML = (p.params || []).map((l, i) =>
-    `<div class="field"><label>${esc(l)}</label><input type="text" class="ofield" autocomplete="off" placeholder="${esc('أدخل: ' + l)}"></div>`).join('');
+  $('order-fields').innerHTML = (p.params || []).map((l, i) => {
+    const lab = paramLabel(l), opts = p.options && p.options[i];
+    if (opts && opts.length) {
+      return `<div class="field"><label>${esc(lab)}</label><select class="sinput ofield">` +
+        `<option value="">اختر ${esc(lab)}...</option>` + opts.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('') + `</select></div>`;
+    }
+    return `<div class="field"><label>${esc(lab)}</label><input type="text" class="ofield" autocomplete="off" placeholder="${esc('أدخل: ' + lab)}"></div>`;
+  }).join('');
   const sel = $('order-qty-sel'), q = $('order-qty');
   if (p.allowed) {
     sel.innerHTML = p.allowed.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
