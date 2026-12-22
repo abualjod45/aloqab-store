@@ -78,6 +78,8 @@
   .app-logo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#0d0917; }
   .state-box { grid-column:1/-1; background:var(--surface); border:1px dashed #2d3c66; border-radius:14px; padding:26px 16px; text-align:center; color:var(--muted); font-size:14px; }
   .retry-btn { margin-top:10px; background:var(--primary); color:#fff; border:none; border-radius:8px; padding:7px 16px; font-family:inherit; font-weight:700; cursor:pointer; }
+  .pnote { margin:10px 0; padding:10px 12px; border:1px solid #6b5420; border-radius:10px; background:rgba(233,189,101,.08); color:#f3dca3; font-size:13px; line-height:1.7; white-space:pre-line; word-break:break-word; }
+  .pnote b { display:block; color:var(--gold); font-size:12px; margin-bottom:4px; }
   .panel-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:12px; }
   .panel-card h3 { margin:0 0 10px; font-size:15px; color:var(--gold); }
   .pay-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:12px; }
@@ -210,6 +212,7 @@
   <div class="modal-card">
     <div class="modal-head"><h3 id="modal-product-name">تأكيد الطلب</h3><button class="close-modal" onclick="closeOrderModal()">✕</button></div>
     <p id="modal-product-price" style="margin:0 0 12px;color:#fff;font-weight:800;font-size:15px"></p>
+    <div id="order-note" class="pnote" hidden></div>
     <div id="order-fields"></div>
     <div class="field" id="qty-field">
       <label for="order-qty">الكمية</label>
@@ -614,7 +617,7 @@ function render() {
     const a = state.admin;
     const dep = a.deposits.length ? a.deposits.map(d => `<div class="row"><div><strong>#${esc(d.id)} • ${d.currency === 'USD' ? '$' + Number(d.amount).toFixed(2) : Number(d.amount).toLocaleString('en') + ' ل.س'}</strong><div class="sub">${esc(d.username)} • يعادل ${money(d.usd)}<br>رقم العملية: <span class="copy">${esc(d.txn_ref || '—')}</span>${d.verify_note ? '<br><span style="color:var(--warn,#e9bd65)">⚠️ ' + esc(d.verify_note) + '</span>' : ''}<br>${esc(fmtDate(d.created_at))}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="ghost-btn" style="width:auto;padding:7px 10px;font-size:12px" onclick="viewReceipt(${Number(d.id)})">الإيصال</button><button class="ok-btn" onclick="adminAct('deposits/approve',${Number(d.id)})">تأكيد</button><button class="bad-btn" onclick="adminAct('deposits/reject',${Number(d.id)})">رفض</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات شحن معلّقة.</div>';
     const ord = a.orders.length ? a.orders.map(o => `<div class="row"><div><strong>#${esc(o.id)} • ${esc(o.product_name)}</strong><div class="sub">الكمية ${esc(o.qty)} • ID: <span class="copy">${esc(o.player_id)}</span><br>${esc(o.username)} • ${money(o.total_usd)} • ${esc(STATUS[o.status] || o.status)}${o.supplier_note ? '<br>⚠️ ' + esc(o.supplier_note) : ''}</div>${orderReply(o)}</div><div style="display:flex;gap:6px"><button class="ok-btn" onclick="adminAct('orders/complete',${Number(o.id)})">تم</button><button class="bad-btn" onclick="adminAct('orders/refund',${Number(o.id)})">استرداد</button></div></div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:10px;font-size:13px">لا توجد طلبات معلّقة.</div>';
-    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="switchTab('account')">← حسابي</button><h2 class="view-title">لوحة الأدمن</h2></div><button class="back-btn" onclick="loadAdmin()">تحديث</button></div><div class="panel-card"><h3>سعر الصرف (دولار ← ليرة)</h3><div class="sub" style="margin-bottom:8px">السعر المعتمد حالياً: <strong>${a.rate ? esc(Number(a.rate.current).toLocaleString('en', { maximumFractionDigits: 2 })) : '…'}</strong> ل.س ${a.rate && a.rate.manual ? '(يدوي)' : '(تلقائي)'}</div><div style="display:flex;gap:8px"><input class="sinput" id="rateInput" type="number" inputmode="decimal" placeholder="مثال 161" style="flex:1;direction:ltr"><button class="ok-btn" onclick="saveRate()">حفظ</button></div><div class="sub" style="margin-top:6px">اكتب 0 للرجوع إلى السعر التلقائي.</div></div><div class="panel-card"><h3>نسي زبون كلمة المرور؟</h3><div style="display:flex;gap:8px"><input class="sinput" id="resetUser" placeholder="اسم مستخدم الزبون" style="flex:1;direction:ltr"><button class="ok-btn" onclick="resetPw()">إعادة تعيين</button></div><div id="resetOut" class="sub" style="margin-top:8px"></div></div><div class="panel-card"><h3>أزرار تلغرام</h3><div class="sub" style="margin-bottom:8px">اضغط مرة واحدة لتفعيل الموافقة والرفض من داخل بوت تلغرام.</div><button class="ok-btn" onclick="tgSetup()">تفعيل أزرار تلغرام</button></div><div class="panel-card"><h3>فحص منتج عند المزود</h3><div style="display:flex;gap:8px"><input class="sinput" id="findInput" placeholder="اسم المنتج (مثال: syriatel)" style="flex:1"><button class="ok-btn" onclick="adminFind()">بحث</button></div><div id="findOut" class="sub" style="margin-top:8px;direction:ltr;text-align:left;word-break:break-all"></div></div><div class="panel-card"><h3>طلبات الشحن المعلّقة</h3>${dep}</div><div class="panel-card"><h3>طلبات المنتجات المعلّقة</h3>${ord}</div>`;
+    main.innerHTML = `<div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="switchTab('account')">← حسابي</button><h2 class="view-title">لوحة الأدمن</h2></div><button class="back-btn" onclick="loadAdmin()">تحديث</button></div><div class="panel-card"><h3>سعر الصرف (دولار ← ليرة)</h3><div class="sub" style="margin-bottom:8px">السعر المعتمد حالياً: <strong>${a.rate ? esc(Number(a.rate.current).toLocaleString('en', { maximumFractionDigits: 2 })) : '…'}</strong> ل.س ${a.rate && a.rate.manual ? '(يدوي)' : '(تلقائي)'}</div><div style="display:flex;gap:8px"><input class="sinput" id="rateInput" type="number" inputmode="decimal" placeholder="مثال 161" style="flex:1;direction:ltr"><button class="ok-btn" onclick="saveRate()">حفظ</button></div><div class="sub" style="margin-top:6px">اكتب 0 للرجوع إلى السعر التلقائي.</div></div><div class="panel-card"><h3>نسي زبون كلمة المرور؟</h3><div style="display:flex;gap:8px"><input class="sinput" id="resetUser" placeholder="اسم مستخدم الزبون" style="flex:1;direction:ltr"><button class="ok-btn" onclick="resetPw()">إعادة تعيين</button></div><div id="resetOut" class="sub" style="margin-top:8px"></div></div><div class="panel-card"><h3>أزرار تلغرام</h3><div class="sub" style="margin-bottom:8px">اضغط مرة واحدة لتفعيل الموافقة والرفض من داخل بوت تلغرام.</div><button class="ok-btn" onclick="tgSetup()">تفعيل أزرار تلغرام</button></div><div class="panel-card"><h3>فحص منتج عند المزود</h3><div style="display:flex;gap:8px"><input class="sinput" id="findInput" placeholder="اسم المنتج (مثال: syriatel)" style="flex:1"><button class="ok-btn" onclick="adminFind()">بحث</button></div><button class="ok-btn" style="margin-top:8px;width:100%" onclick="adminFields()">فحص كل حقول المزود (هل يرسل شرح المنتج؟)</button><div id="findOut" class="sub" style="margin-top:8px;direction:ltr;text-align:left;word-break:break-all"></div></div><div class="panel-card"><h3>طلبات الشحن المعلّقة</h3>${dep}</div><div class="panel-card"><h3>طلبات المنتجات المعلّقة</h3>${ord}</div>`;
     return;
   }
 }
@@ -641,7 +644,19 @@ async function adminFind() {
   out.textContent = '...';
   try {
     const r = await api('/api/admin/find?q=' + encodeURIComponent(q.trim()));
-    out.innerHTML = (r.products || []).map(p => `<div style="padding:6px 0;border-bottom:1px solid #1e2842">#${esc(p.id)} <b>${esc(p.name)}</b><br>price: ${esc(p.price)} • type: ${esc(p.type)} • available: ${esc(p.available)}<br>qty: ${esc(JSON.stringify(p.qty_values))}<br>params: ${esc(JSON.stringify(p.params))}</div>`).join('') || 'لا نتائج';
+    out.innerHTML = (r.products || []).map(p => `<div style="padding:6px 0;border-bottom:1px solid #1e2842">#${esc(p.id)} <b>${esc(p.name)}</b><br>price: ${esc(p.price)} • type: ${esc(p.type)} • available: ${esc(p.available)}<br>qty: ${esc(JSON.stringify(p.qty_values))}<br>params: ${esc(JSON.stringify(p.params))}${p.extra && Object.keys(p.extra).length ? '<br><b>حقول إضافية:</b> ' + esc(JSON.stringify(p.extra)) : ''}</div>`).join('') || 'لا نتائج';
+  } catch (e) { out.textContent = e.message; }
+}
+async function adminFields() {
+  const out = $('findOut'); out.textContent = '...';
+  try {
+    const r = await api('/api/admin/find?fields=1');
+    const extra = r.extra || [];
+    let h = `<div>عدد منتجات المزود: <b>${esc(r.total)}</b></div><div style="margin-top:6px">كل الحقول: ${esc(Object.entries(r.counts || {}).map(([k, n]) => k + '(' + n + ')').join(' ، '))}</div>`;
+    h += extra.length
+      ? `<div style="margin-top:8px;color:var(--gold)"><b>حقول إضافية غير معروفة:</b></div>` + extra.map(k => `<div style="padding:4px 0;border-bottom:1px solid #1e2842"><b>${esc(k)}</b> (${esc((r.counts || {})[k])} منتج)<br>${r.sample && r.sample[k] ? esc(r.sample[k].product) + ': ' + esc(r.sample[k].value) : ''}</div>`).join('')
+      : `<div style="margin-top:8px;color:var(--bad)">لا توجد حقول إضافية، المزود لا يرسل شرح المنتج بالـ API.</div>`;
+    out.innerHTML = h;
   } catch (e) { out.textContent = e.message; }
 }
 async function changePassword() {
@@ -800,6 +815,11 @@ function openOrderModal(id) {
   const p = state.products.find(x => x.id === id); if (!p || !p.available) return;
   activeOrder = { p, qty: p.min };
   $('modal-product-name').textContent = p.name;
+  const nb = $('order-note');
+  if (nb) {
+    if (state.me && state.me.is_admin && p.note) { nb.innerHTML = '<b>ملاحظة المنتج من المزود (تظهر لك أنت فقط حالياً)</b>'; nb.appendChild(document.createTextNode(p.note)); nb.hidden = false; }
+    else { nb.textContent = ''; nb.hidden = true; }
+  }
   $('order-fields').innerHTML = (p.params || []).map((l, i) =>
     `<div class="field"><label>${esc(l)}</label><input type="text" class="ofield" autocomplete="off" placeholder="${esc('أدخل: ' + l)}"></div>`).join('');
   const sel = $('order-qty-sel'), q = $('order-qty');
