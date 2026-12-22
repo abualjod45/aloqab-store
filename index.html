@@ -473,7 +473,7 @@ async function loadNotes() {
 }
 function noteFill(t, name) {
   const nm = String(name || '');
-  const country = nm.replace(/^\s*(بلاي\s*ستيشن|بلايستيشن|playstation|ps)\s*/i, '').trim() || nm;
+  const country = nm.replace(/^\s*(بلاي\s*ستيشن|بلايستيشن|playstation|ps|غوغل|جوجل|قوقل|google(\s*play)?)\s*/i, '').trim() || nm;
   return String(t).replace(/\{country\}/gi, country).replace(/\{name\}/gi, nm);
 }
 // ملاحظة المنتج نفسه، وإلا أقرب ملاحظة لقسم يحتويه (بشرط فتحه من داخل القسم وليس من البحث)
@@ -492,7 +492,7 @@ function openNoteEditor(kind, ref, name) {
   noteEdit = { kind, ref: String(ref) };
   $('note-title').textContent = (kind === 'c' ? 'ملاحظة القسم: ' : 'ملاحظة المنتج: ') + (name || '');
   $('note-hint').textContent = kind === 'c'
-    ? 'تظهر للزبون عند شراء أي منتج داخل هذا القسم وأقسامه الفرعية. اكتب {country} وسيتحول لاسم القسم الفرعي (بدون كلمة بلاي ستيشن).'
+    ? 'تظهر للزبون عند شراء أي منتج داخل هذا القسم وأقسامه الفرعية. اكتب {country} وسيتحول لاسم القسم الفرعي (بدون كلمة بلاي ستيشن أو غوغل).'
     : 'تظهر للزبون عند شراء هذا المنتج، وتغلب على ملاحظة القسم.';
   $('note-text').value = (state.notes || {})[kind + ':' + ref] || '';
   pushLayer('modal'); $('note-modal').classList.add('open');
