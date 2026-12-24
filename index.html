@@ -503,7 +503,10 @@ async function loadProducts() {
   state.productsLoading = true; state.productsError = '';
   if (state.view === 'home') render();
   try { state.products = (await api('/api/products')).products || []; }
-  catch (e) { state.productsError = e.message || 'تعذر تحميل المنتجات'; }
+  catch (e) {
+    try { await new Promise(r => setTimeout(r, 1500)); state.products = (await api('/api/products')).products || []; }
+    catch (e2) { state.productsError = e2.message || 'تعذر تحميل المنتجات'; }
+  }
   state.productsLoading = false;
   if (state.view === 'home') render();
   loadCategories();
