@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root { --bg:#08070d; --surface:#13101d; --primary:#7c3aed; --primary-dark:#4c1d95; --primary-glow:#a855f7; --gold:#e9bd65; --text:#fff; --muted:#aca3ba; --border:#32234d; --ok:#34d399; --bad:#f87171; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -160,6 +160,68 @@
   .done-box p { color:#b9c3d9; font-size:14px; line-height:1.9; }
   #receipt-modal img { max-width:100%; max-height:80vh; border-radius:10px; }
   [hidden] { display:none !important; }
+  /* ===== Aurora theme ===== */
+  :root { --bg:#000; --surface:rgba(255,255,255,.055); --primary:#7c3aed; --primary-dark:#3b1a8f; --primary-glow:#a855f7; --gold:#7ff5ff; --text:#fff; --muted:#b4a9d6; --border:rgba(255,255,255,.13); --a1:#5D34D0; --a2:#FF006E; --a3:#00F0FF; --glass:rgba(24,12,52,.58); }
+  html { background:#000; }
+  body { background:transparent; font-family:'Inter','Cairo',sans-serif; padding-bottom:104px; position:relative; }
+  body::before { display:none; }
+
+  .top-bar { background:rgba(10,5,24,.82); -webkit-backdrop-filter:blur(18px) saturate(140%); backdrop-filter:blur(18px) saturate(140%); border-bottom:1px solid rgba(255,255,255,.10); box-shadow:0 8px 30px rgba(93,52,208,.30); }
+  .brand-logo-wrap { background:#09070f; border:1.5px solid rgba(127,245,255,.55); box-shadow:0 0 14px rgba(0,240,255,.45), 0 0 26px rgba(255,0,110,.30); }
+  .brand-name { font-weight:800; font-size:16px; letter-spacing:1.2px; background:linear-gradient(90deg,#a78bfa,#ff4d9d 55%,#7ff5ff); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 0 8px rgba(255,0,110,.45)); }
+  .balance-pill { background:linear-gradient(135deg,rgba(93,52,208,.75),rgba(255,0,110,.55)); border:1px solid rgba(255,255,255,.28); box-shadow:0 0 18px rgba(255,0,110,.35); padding:4px 10px 4px 5px; }
+  .balance-plus { background:#fff; color:#3b1a8f; box-shadow:0 0 10px rgba(255,255,255,.7); }
+
+  .view-header { border-bottom:none; padding-bottom:4px; }
+  .view-title { color:#fff; text-shadow:0 0 18px rgba(0,240,255,.55); }
+  .back-btn { background:var(--glass); border:1px solid rgba(255,255,255,.18); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  .crumb h3 { color:#fff; text-shadow:0 0 14px rgba(0,240,255,.5); }
+
+  .product-card, .panel-card, .notice, .state-box { background:linear-gradient(var(--glass),var(--glass)) padding-box, linear-gradient(145deg,rgba(0,240,255,.55),rgba(93,52,208,.35) 45%,rgba(255,0,110,.55)) border-box; border:1px solid transparent; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); box-shadow:0 10px 30px rgba(10,0,40,.45); }
+  .state-box { border-style:dashed; background:var(--glass); }
+  .product-card { transition:transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .3s; }
+  .product-card:active { transform:scale(.96); box-shadow:0 0 26px rgba(255,0,110,.45); }
+  .product-price { color:var(--gold); text-shadow:0 0 12px rgba(0,240,255,.7); }
+  .panel-card h3, .sub-title { color:#fff; text-shadow:0 0 14px rgba(0,240,255,.45); }
+  .buy-btn { background:linear-gradient(135deg,#5D34D0 0%,#c0187f 55%,#FF006E 100%); color:#fff; box-shadow:0 6px 20px rgba(255,0,110,.38), inset 0 1px 0 rgba(255,255,255,.28); transition:transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s; }
+  .buy-btn:active { transform:scale(.95); }
+  .ghost-btn { border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.05); }
+  .retry-btn { background:linear-gradient(135deg,#5D34D0,#FF006E); box-shadow:0 4px 16px rgba(255,0,110,.35); }
+  .app-logo { border:1px solid rgba(255,255,255,.22); box-shadow:0 8px 24px rgba(93,52,208,.55), 0 0 18px rgba(0,240,255,.18); }
+  .cat-img { background:linear-gradient(145deg,rgba(93,52,208,.45),rgba(12,6,30,.7)) padding-box, linear-gradient(145deg,rgba(0,240,255,.65),rgba(255,0,110,.6)) border-box; border:1px solid transparent; box-shadow:0 8px 24px rgba(10,0,40,.5), 0 0 16px rgba(93,52,208,.35); transition:transform .35s cubic-bezier(.34,1.56,.64,1); }
+  .cat-tile:active .cat-img { transform:scale(.94); }
+  .cat-img .ini { color:var(--gold); text-shadow:0 0 14px rgba(0,240,255,.8); }
+  .cat-name { text-shadow:0 1px 8px rgba(0,0,0,.6); }
+  .chip { background:var(--glass); border:1px solid rgba(255,255,255,.16); }
+  .chip.sel { border-color:var(--gold); color:var(--gold); box-shadow:0 0 14px rgba(0,240,255,.4); }
+  .sinput, .field input { background:rgba(8,4,24,.62); border:1px solid rgba(255,255,255,.16); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+  .sinput:focus, .field input:focus { border-color:#ff4d9d; box-shadow:0 0 0 3px rgba(255,0,110,.22), 0 0 18px rgba(255,0,110,.3); }
+  .row { border-bottom:1px solid rgba(255,255,255,.08); }
+  .pay-opt, .method-row { background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.14); }
+  .pay-opt.sel { border-color:var(--gold); background:rgba(0,240,255,.08); }
+  .method-row { transition:transform .3s cubic-bezier(.34,1.56,.64,1); } .method-row:active { transform:scale(.98); }
+  .sheet-ico { background:linear-gradient(135deg,#5D34D0,#00F0FF); box-shadow:0 0 18px rgba(0,240,255,.4); }
+
+  .bottom-nav { width:calc(100% - 20px); bottom:10px; border-radius:26px; background:rgba(20,9,46,.72); -webkit-backdrop-filter:blur(20px) saturate(150%); backdrop-filter:blur(20px) saturate(150%); border:1px solid rgba(255,255,255,.16); box-shadow:0 12px 34px rgba(0,0,0,.55), 0 0 30px rgba(93,52,208,.45); }
+  .nav-btn.active { color:#fff; }
+  .nav-btn.active svg { filter:drop-shadow(0 0 7px var(--a3)); color:var(--gold); }
+  .nav-btn.active .nav-lbl, .nav-home-wrap.active .nav-lbl { color:var(--gold); text-shadow:0 0 10px rgba(0,240,255,.8); }
+  .nav-home-btn { background:conic-gradient(from 210deg,#5D34D0,#FF006E,#00F0FF,#5D34D0); border:4px solid #0a0618; color:#fff; box-shadow:0 0 24px rgba(255,0,110,.55), 0 0 40px rgba(0,240,255,.25); }
+  .nav-home-btn svg { filter:drop-shadow(0 1px 4px rgba(0,0,0,.45)); }
+
+  #login-screen { background:transparent; }
+  .login-card { background:rgba(18,8,42,.62); -webkit-backdrop-filter:blur(22px) saturate(150%); backdrop-filter:blur(22px) saturate(150%); border:1px solid rgba(255,255,255,.18); box-shadow:0 24px 60px rgba(0,0,0,.6), 0 0 50px rgba(93,52,208,.45); }
+  .login-card h1 { font-size:24px; background:linear-gradient(90deg,#a78bfa,#ff4d9d 55%,#7ff5ff); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 0 12px rgba(255,0,110,.4)); }
+  .login-card .brand-logo-wrap { box-shadow:0 0 22px rgba(0,240,255,.5), 0 0 44px rgba(255,0,110,.4); }
+  .link-btn { color:var(--gold); }
+  .modal-card, .sheet { background:rgba(18,9,42,.9); -webkit-backdrop-filter:blur(22px); backdrop-filter:blur(22px); border:1px solid rgba(255,255,255,.18); box-shadow:0 24px 60px rgba(0,0,0,.65), 0 0 40px rgba(93,52,208,.4); }
+  .modal-head h3 { color:#fff; text-shadow:0 0 14px rgba(0,240,255,.5); }
+  .sheet-foot { background:rgba(18,9,42,.9); border-top-color:rgba(255,255,255,.10); } .sheet-head { border-bottom-color:rgba(255,255,255,.10); }
+  .sbox { background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.12); }
+  .copyrow, .sinput { background:rgba(8,4,24,.62); }
+  .sheet-ico.ico-img { background:#fff; padding:6px; overflow:hidden; box-shadow:0 0 16px rgba(127,245,255,.35); }
+  .sheet-ico.ico-img img { width:100%; height:100%; object-fit:contain; display:block; }
+  .toast { background:rgba(24,10,56,.92); border:1px solid var(--gold); box-shadow:0 0 22px rgba(0,240,255,.35); }
 </style>
 </head>
 <body>
@@ -184,7 +246,7 @@
   <header class="top-bar">
     <button class="brand-btn" onclick="navTo('home')" title="الرئيسية">
       <div class="brand-logo-wrap"><img src="./file_000000001c24824397da49318697802d.png" alt="ALOQAB" onerror="this.style.display='none'"></div>
-      <span class="brand-name">ALOQAB</span>
+      <span class="brand-name">ALOQAB STORE</span>
     </button>
     <div class="top-actions">
       <button class="balance-pill" onclick="switchTab('wallet')"><span id="balance-label">$ 0.00</span><span class="balance-plus">+</span></button>
@@ -662,8 +724,8 @@ function render() {
     main.innerHTML = head('المحفظة') + `
       <div class="panel-card"><h3>الرصيد الحالي: <span style="color:#fff">${money(state.me.balance_usd)}</span></h3>
         <div class="flabel" style="margin-top:0">اختر طريقة الشحن</div>
-        <button class="method-row" onclick="openPay('sham_usd')"><div class="sheet-ico">💵</div><div><strong>دولار شام كاش</strong><small>دولار أمريكي</small></div><span class="arrow">‹</span></button>
-        <button class="method-row" onclick="openPay('sham_syp')"><div class="sheet-ico" style="background:linear-gradient(135deg,#f59e0b,#ef4444)">🇸🇾</div><div><strong>ليرة شام كاش</strong><small>ليرة سورية جديدة</small></div><span class="arrow">‹</span></button>
+        <button class="method-row" onclick="openPay('sham_usd')"><div class="sheet-ico ico-img"><img src="./shamcash.png" alt="" onerror="this.style.display='none'"></div><div><strong>دولار شام كاش</strong><small>دولار أمريكي</small></div><span class="arrow">‹</span></button>
+        <button class="method-row" onclick="openPay('sham_syp')"><div class="sheet-ico ico-img"><img src="./shamcash.png" alt="" onerror="this.style.display='none'"></div><div><strong>ليرة شام كاش</strong><small>ليرة سورية جديدة</small></div><span class="arrow">‹</span></button>
       </div>
       <div class="panel-card"><h3>سجل الشحن</h3>${dep}</div>`;
     return;
@@ -803,7 +865,7 @@ function renderPay() {
   const info = state.payInfo || {}, isSyp = state.pay.method === 'sham_syp';
   const acc = isSyp ? info.syp_account : info.usd_account;
   const minUsd = info.min_usd || 2;
-  const head = `<div class="sheet-head"><div class="sheet-ico" ${isSyp ? 'style="background:linear-gradient(135deg,#f59e0b,#ef4444)"' : ''}>${isSyp ? '🇸🇾' : '💵'}</div><div class="sheet-title"><h3>${isSyp ? 'ليرة شام كاش' : 'دولار شام كاش'}</h3><div>${isSyp ? 'ليرة سورية جديدة' : 'دولار أمريكي'}</div></div><button class="sheet-close" onclick="closePay()">✕</button></div>`;
+  const head = `<div class="sheet-head"><div class="sheet-ico ico-img"><img src="./shamcash.png" alt="" onerror="this.style.display='none'"></div><div class="sheet-title"><h3>${isSyp ? 'ليرة شام كاش' : 'دولار شام كاش'}</h3><div>${isSyp ? 'ليرة سورية جديدة' : 'دولار أمريكي'}</div></div><button class="sheet-close" onclick="closePay()">✕</button></div>`;
   if (state.pay.done) {
     const d = state.pay.done;
     const msg = `مرحباً، أرسلت طلب شحن رقم ${d.id} بمبلغ ${fmtAmt(d.currency, d.amount)}. اسم المستخدم: ${state.me.username}`;
