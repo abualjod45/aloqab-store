@@ -225,6 +225,29 @@
   .copyrow, .sinput { background:rgba(8,4,24,.62); }
   .sheet-ico.ico-img { background:#fff; padding:6px; overflow:hidden; box-shadow:0 0 16px rgba(127,245,255,.35); }
   .sheet-ico.ico-img img { width:100%; height:100%; object-fit:contain; display:block; }
+
+  /* ===== صفحة التقارير (أدمن) ===== */
+  input[type=date] { color-scheme:dark; direction:ltr; }
+  .rchips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .rchips button { flex:1; min-width:84px; background:var(--glass); border:1px solid rgba(255,255,255,.18); color:#fff; border-radius:12px; padding:9px 10px; font-family:inherit; font-weight:700; font-size:13px; cursor:pointer; }
+  .rchips button.on { border-color:var(--gold); color:var(--gold); box-shadow:0 0 14px rgba(0,240,255,.4); }
+  .rtbl .rrow { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.08); font-size:14px; }
+  .rtbl .rrow b { direction:ltr; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .rtbl .rrow.tot { border-bottom:none; font-size:16px; padding-top:12px; }
+  .rtbl .rrow.tot b { font-size:22px; }
+  .rpos { color:#4ade80; text-shadow:0 0 12px rgba(74,222,128,.5); } .rneg { color:#ff5d7a; text-shadow:0 0 12px rgba(255,93,122,.5); }
+  .rnote { background:rgba(255,184,0,.10); border:1px solid rgba(255,184,0,.45); border-radius:12px; padding:10px 12px; font-size:12.5px; line-height:1.8; margin-top:10px; color:#ffe9b0; }
+  .rest { color:#ffcf66; font-size:11px; margin-inline-start:4px; }
+  .rgrey { color:var(--muted); font-size:12.5px; line-height:1.8; margin-top:8px; }
+  .rord { padding:10px 0; border-bottom:1px solid rgba(255,255,255,.08); font-size:13px; }
+  .rord .t { display:flex; justify-content:space-between; gap:8px; font-weight:700; }
+  .rord .m { color:var(--muted); font-size:12px; margin-top:3px; line-height:1.7; }
+  .rord .m b { direction:ltr; display:inline-block; }
+  .rst { font-size:11px; padding:2px 8px; border-radius:20px; border:1px solid rgba(255,255,255,.25); white-space:nowrap; }
+  .rst.completed { color:#4ade80; border-color:#4ade80; } .rst.pending, .rst.processing { color:#ffcf66; border-color:#ffcf66; } .rst.refunded { color:#ff5d7a; border-color:#ff5d7a; }
+  .rstats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0; }
+  .rstats div { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:9px 10px; font-size:12px; color:var(--muted); }
+  .rstats b { display:block; color:#fff; font-size:16px; direction:ltr; text-align:right; margin-top:2px; }
   .toast { background:rgba(24,10,56,.92); border:1px solid var(--gold); box-shadow:0 0 22px rgba(0,240,255,.35); }
 </style>
 </head>
@@ -747,10 +770,12 @@ function render() {
   if (v === 'account') {
     $('nav-account').classList.add('active');
     const m = state.me;
-    main.innerHTML = head('حسابي') + `<div class="panel-card"><div class="row"><span>اسم المستخدم</span><strong style="direction:ltr">${esc(m.username)}</strong></div><div class="row"><span>الرصيد</span><strong style="color:var(--gold)">${money(m.balance_usd)}</strong></div></div><div class="panel-card"><h3>حساب Google</h3>${m.google_linked ? '<div class="sub" style="color:var(--ok)">✅ حسابك مرتبط بـ Google</div>' : (state.config && state.config.googleClientId ? '<div class="sub" style="margin-bottom:8px">اربط حسابك بـ Google لتدخل به لاحقاً.</div><div id="google-link-btn" style="display:flex;justify-content:center"></div>' : '<div class="sub">غير مفعّل حالياً.</div>')}</div><div class="panel-card"><h3>تغيير كلمة المرور</h3><input class="sinput" id="pw-old" type="password" placeholder="كلمة المرور الحالية" autocomplete="current-password" style="width:100%;margin-bottom:8px"><input class="sinput" id="pw-new" type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" autocomplete="new-password" style="width:100%;margin-bottom:8px"><button class="ok-btn" style="width:100%" onclick="changePassword()">حفظ كلمة المرور</button></div>${m.is_admin ? '<button class="ghost-btn" style="margin-bottom:10px" onclick="switchTab(\'admin\')">🛠️ لوحة الأدمن</button>' : ''}<button class="ghost-btn" onclick="doLogout()">تسجيل الخروج</button>`;
+    main.innerHTML = head('حسابي') + `<div class="panel-card"><div class="row"><span>اسم المستخدم</span><strong style="direction:ltr">${esc(m.username)}</strong></div><div class="row"><span>الرصيد</span><strong style="color:var(--gold)">${money(m.balance_usd)}</strong></div></div><div class="panel-card"><h3>حساب Google</h3>${m.google_linked ? '<div class="sub" style="color:var(--ok)">✅ حسابك مرتبط بـ Google</div>' : (state.config && state.config.googleClientId ? '<div class="sub" style="margin-bottom:8px">اربط حسابك بـ Google لتدخل به لاحقاً.</div><div id="google-link-btn" style="display:flex;justify-content:center"></div>' : '<div class="sub">غير مفعّل حالياً.</div>')}</div><div class="panel-card"><h3>تغيير كلمة المرور</h3><input class="sinput" id="pw-old" type="password" placeholder="كلمة المرور الحالية" autocomplete="current-password" style="width:100%;margin-bottom:8px"><input class="sinput" id="pw-new" type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" autocomplete="new-password" style="width:100%;margin-bottom:8px"><button class="ok-btn" style="width:100%" onclick="changePassword()">حفظ كلمة المرور</button></div>${m.is_admin ? '<button class="ghost-btn" style="margin-bottom:10px" onclick="switchTab(\'reports\')">📊 التقارير</button><button class="ghost-btn" style="margin-bottom:10px" onclick="switchTab(\'admin\')">🛠️ لوحة الأدمن</button>' : ''}<button class="ghost-btn" onclick="doLogout()">تسجيل الخروج</button>`;
     if (!m.google_linked && state.config && state.config.googleClientId) gsiRender('google-link-btn', googleLink);
     return;
   }
+
+  if (v === 'reports' && state.me && state.me.is_admin) { $('nav-account').classList.add('active'); renderReports(main); return; }
 
   if (v === 'admin' && state.me && state.me.is_admin) {
     const a = state.admin;
@@ -769,6 +794,7 @@ async function switchTab(view) {
     if (view === 'wallet') { await refreshMe(); state.deposits = (await api('/api/deposits')).deposits || []; await loadRate(); if (state.view === 'wallet') render(); }
     if (view === 'orders') { state.orders = (await api('/api/orders')).orders || []; if (state.view === 'orders') render(); }
     if (view === 'admin') { await loadAdmin(); }
+    if (view === 'reports') { repLoad(); }
   } catch (e) { showToast(e.message); }
 }
 async function loadAdmin() {
@@ -797,6 +823,121 @@ async function adminFields() {
       : `<div style="margin-top:8px;color:var(--bad)">لا توجد حقول إضافية، المزود لا يرسل شرح المنتج بالـ API.</div>`;
     out.innerHTML = h;
   } catch (e) { out.textContent = e.message; }
+}
+
+// ===== التقارير (أدمن فقط؛ الوركر يتحقق من الصلاحية على كل مسار) =====
+function repFmt(n) {
+  let t = Number(n || 0).toFixed(4).replace(/0+$/, '');
+  if (/\.\d$/.test(t)) t += '0'; else if (t.endsWith('.')) t += '00';
+  return t;
+}
+const repUsd = (n, sign) => (sign && n > 0 ? '+' : n < 0 ? '−' : '') + '$' + repFmt(Math.abs(n));
+const repCls = (n) => (n > 0 ? 'rpos' : n < 0 ? 'rneg' : '');
+const repDate = (ms) => new Date(ms).toLocaleString('en-GB', { timeZone: 'Asia/Damascus', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+const repToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Damascus' });
+const REP_ST = { completed: 'مكتمل', pending: 'معلّق', processing: 'قيد التنفيذ', refunded: 'مسترجع' };
+function renderReports(main) {
+  if ($('rep-root')) return;
+  if (!state.rep) state.rep = { range: 'today', from: repToday(), to: repToday(), seq: 0, data: null };
+  const r = state.rep, td = repToday();
+  main.innerHTML = `<div id="rep-root"><div class="view-header"><div class="view-title-wrap"><button class="back-btn" onclick="switchTab('account')">← حسابي</button><h2 class="view-title">📊 التقارير</h2></div><button class="back-btn" onclick="repLoad()">تحديث</button></div>
+  <div class="panel-card"><h3>الملخص</h3>
+    <div class="rchips" id="rep-chips"><button data-r="today" onclick="repRange('today')">اليوم</button><button data-r="month" onclick="repRange('month')">هذا الشهر</button><button data-r="custom" onclick="repRange('custom')">فترة أختارها</button></div>
+    <div id="rep-custom" style="display:none;gap:8px;margin-bottom:10px;align-items:center"><input class="sinput" id="rep-from" type="date" value="${esc(r.from)}" style="flex:1"><span>→</span><input class="sinput" id="rep-to" type="date" value="${esc(r.to)}" style="flex:1"><button class="ok-btn" onclick="repLoad()">عرض</button></div>
+    <div id="rep-sum" class="rtbl"></div></div>
+  <div class="panel-card"><h3>مصاريف إضافية</h3>
+    <div style="display:flex;gap:8px;margin-bottom:8px"><input class="sinput" id="rep-ea" type="number" inputmode="decimal" step="any" min="0" placeholder="المبلغ $" style="flex:1;direction:ltr"><input class="sinput" id="rep-ed" type="date" value="${esc(td)}" style="flex:1.2"></div>
+    <div style="display:flex;gap:8px"><input class="sinput" id="rep-er" maxlength="200" placeholder="السبب (مثال: إعلان، اشتراك، خط...)" style="flex:1"><button class="ok-btn" onclick="repAddExp()">إضافة</button></div>
+    <div class="rgrey" id="rep-ehint">المصاريف المعروضة هي مصاريف الفترة المختارة بالأعلى.</div>
+    <div id="rep-exp"></div></div>
+  <div class="panel-card"><h3>بحث عن زبون</h3>
+    <div style="display:flex;gap:8px"><input class="sinput" id="rep-q" placeholder="اسم مستخدم الزبون" style="flex:1;direction:ltr" onkeydown="if(event.key==='Enter')repCust()"><button class="ok-btn" onclick="repCust()">بحث</button></div>
+    <div id="rep-cust" style="margin-top:10px"></div></div></div>`;
+  repChips();
+}
+function repChips() {
+  const r = state.rep;
+  document.querySelectorAll('#rep-chips button').forEach(b => b.classList.toggle('on', b.dataset.r === r.range));
+  const c = $('rep-custom'); if (c) c.style.display = r.range === 'custom' ? 'flex' : 'none';
+}
+function repRange(x) { state.rep.range = x; repChips(); if (x !== 'custom') repLoad(); }
+async function repLoad() {
+  const r = state.rep; if (!r || !$('rep-sum')) return;
+  let q;
+  if (r.range === 'custom') {
+    r.from = ($('rep-from') || {}).value || ''; r.to = ($('rep-to') || {}).value || '';
+    if (!r.from || !r.to) { showToast('اختر تاريخ البداية والنهاية'); return; }
+    q = 'from=' + encodeURIComponent(r.from) + '&to=' + encodeURIComponent(r.to);
+  } else q = 'range=' + r.range;
+  repChips();
+  const my = ++r.seq;
+  $('rep-sum').innerHTML = '<div class="sub">جاري الحساب...</div>';
+  try {
+    const d = await api('/api/admin/report?' + q);
+    if (my !== r.seq || !$('rep-sum')) return;
+    r.data = d; repDraw();
+  } catch (e) { if ($('rep-sum')) $('rep-sum').textContent = e.message; }
+}
+function repDraw() {
+  const d = state.rep.data; if (!d || !$('rep-sum')) return;
+  const hasLeg = d.legacy_count > 0;
+  const net = hasLeg ? d.net_est_usd : d.net_exact_usd;
+  const costTotal = d.cost_usd + (hasLeg ? d.legacy_cost_est_usd : 0);
+  let h = `<div class="sub" style="margin-bottom:6px">الفترة: <b style="direction:ltr;display:inline-block">${esc(d.from)}${d.from !== d.to ? ' → ' + esc(d.to) : ''}</b> (بتوقيت دمشق)</div>
+  <div class="rrow"><span>المبيعات (${esc(d.completed_count)} طلب مكتمل)</span><b>$${repFmt(d.sales_usd)}</b></div>
+  <div class="rrow"><span>− تكلفة المزود${hasLeg ? ' (الفعلية المحفوظة)' : ''}</span><b>$${repFmt(d.cost_usd)}</b></div>`;
+  if (hasLeg) h += `<div class="rrow"><span>− تكلفة تقديرية لـ ${esc(d.legacy_count)} طلب قديم <span class="rest">تقديري</span></span><b>$${repFmt(d.legacy_cost_est_usd)}</b></div>`;
+  h += `<div class="rrow"><span>− المصاريف الإضافية</span><b>$${repFmt(d.expenses_usd)}</b></div>
+  <div class="rrow tot"><span>صافي الربح${hasLeg ? ' <span class="rest">تقديري</span>' : ''}</span><b class="${repCls(net)}">${repUsd(net)}</b></div>`;
+  if (hasLeg) h += `<div class="rnote">⚠️ في هالفترة <b>${esc(d.legacy_count)}</b> طلب قديم (قبل تفعيل التقارير) ما انحفظت تكلفته. قدّرت تكلفته = المبلغ اللي دفعه الزبون ÷ (1 + نسبة هامشك الحالية: 20% للمنتجات العادية و35% لـ Ti.Live). إذا غيّرت الهامش سابقاً فالرقم تقريبي.<br>الصافي الدقيق فقط (بدون الطلبات القديمة): <b class="${repCls(d.net_exact_usd)}" style="direction:ltr;display:inline-block">${repUsd(d.net_exact_usd)}</b></div>`;
+  h += `<div class="rgrey">⏳ معلّقة / قيد التنفيذ (خارج الحساب): <b>${esc(d.open_count)}</b> طلب • $${repFmt(d.open_usd)}<br>↩️ مرفوضة / مسترجعة (خارج الحساب): <b>${esc(d.excluded_count)}</b> طلب<br>التاريخ حسب وقت إنشاء الطلب. شحن الأرصدة لا يُحسب مبيعات.</div>
+  <div class="rnote" style="background:rgba(0,240,255,.08);border-color:rgba(0,240,255,.4);color:#c9fbff">💰 مجموع أرصدة الزباين الحالية: <b style="direction:ltr;display:inline-block">$${repFmt(d.balances_usd)}</b> (${esc(d.balances_count)} حساب، بدون حسابات الأدمن). هذا التزام عليك للزباين، <b>مو ربح</b> وما دخل بالحساب.</div>`;
+  $('rep-sum').innerHTML = h;
+  const ex = d.expenses || [];
+  $('rep-exp').innerHTML = ex.length ? ex.map(e => `<div class="rord"><div class="t"><span>${esc(e.reason)}</span><span style="direction:ltr">$${repFmt(e.amount_usd)}</span></div><div class="m" style="display:flex;justify-content:space-between;align-items:center"><span style="direction:ltr">${esc(e.day)}</span><button class="back-btn" style="padding:4px 10px" data-id="${esc(e.id)}" onclick="repDelExp(this.dataset.id)">🗑 حذف</button></div></div>`).join('') : '<div class="rgrey">لا توجد مصاريف بهالفترة.</div>';
+}
+async function repAddExp() {
+  const a = Number(($('rep-ea') || {}).value), reason = (($('rep-er') || {}).value || '').trim(), day = ($('rep-ed') || {}).value || '';
+  if (!Number.isFinite(a) || a <= 0) { showToast('أدخل مبلغاً صحيحاً'); return; }
+  if (!reason) { showToast('اكتب سبب المصروف'); return; }
+  try {
+    await api('/api/admin/expense', { method: 'POST', body: { amount_usd: a, reason, day } });
+    $('rep-ea').value = ''; $('rep-er').value = ''; showToast('تمت إضافة المصروف');
+    repLoad();
+  } catch (e) { showToast(e.message); }
+}
+async function repDelExp(id) {
+  if (!confirm('حذف هذا المصروف؟')) return;
+  try { await api('/api/admin/expense/delete', { method: 'POST', body: { id: Number(id) } }); showToast('تم الحذف'); repLoad(); }
+  catch (e) { showToast(e.message); }
+}
+async function repCust(name) {
+  const box = $('rep-cust'); if (!box) return;
+  const q = (name != null ? name : ($('rep-q') || {}).value || '').trim();
+  if (q.length < 2) { showToast('اكتب حرفين على الأقل'); return; }
+  if (name != null) $('rep-q').value = name;
+  box.innerHTML = '<div class="sub">جاري البحث...</div>';
+  try {
+    const d = await api('/api/admin/report/customer?q=' + encodeURIComponent(q));
+    if (!$('rep-cust')) return;
+    if (!d.found) {
+      box.innerHTML = d.matches && d.matches.length
+        ? '<div class="sub" style="margin-bottom:8px">اختر الزبون:</div><div class="rchips">' + d.matches.map(m => `<button data-u="${esc(m)}" onclick="repCust(this.dataset.u)">${esc(m)}</button>`).join('') + '</div>'
+        : '<div class="rgrey">ما لقيت زبون بهالاسم.</div>';
+      return;
+    }
+    const u = d.user, best = d.profit_total_est_usd != null ? d.profit_total_est_usd : d.profit_exact_usd;
+    let h = `<div class="row" style="border:none;padding:0 0 4px"><strong style="direction:ltr;font-size:17px">${esc(u.username)}</strong><span class="sub">منذ ${esc(repDate(u.created_at).slice(0, 10))}</span></div>
+    <div class="rnote" style="background:rgba(0,240,255,.08);border-color:rgba(0,240,255,.4);color:#c9fbff;margin-top:6px">💰 رصيده الحالي: <b style="direction:ltr;display:inline-block;font-size:17px">$${repFmt(u.balance_usd)}</b></div>
+    <div class="rstats"><div>كل الطلبات<b>${esc(d.orders_total)}</b></div><div>مكتملة<b>${esc(d.completed_count)}</b></div><div>معلّقة / قيد التنفيذ<b>${esc(d.open_count)}</b></div><div>مرفوضة / مسترجعة<b>${esc(d.excluded_count)}</b></div><div>مجموع مصروفه<b>$${repFmt(d.spent_usd)}</b></div><div>ربحك منه${d.legacy_count ? ' <span class="rest">تقديري</span>' : ''}<b class="${repCls(best)}">${repUsd(best)}</b></div></div>`;
+    if (d.legacy_count) h += `<div class="rnote">⚠️ ${esc(d.legacy_count)} من طلباته قديمة بلا تكلفة محفوظة (تكلفتها تقديرية = المبلغ ÷ (1 + الهامش الحالي)). الربح الدقيق فقط: <b class="${repCls(d.profit_exact_usd)}" style="direction:ltr;display:inline-block">${repUsd(d.profit_exact_usd)}</b></div>`;
+    h += '<div style="margin-top:8px">' + (d.orders.length ? d.orders.map(o => {
+      const cost = o.cost_usd == null ? '—' : '$' + repFmt(o.cost_usd) + (o.estimated ? ' <span class="rest">تقديري</span>' : '');
+      const prof = o.profit_usd == null ? '—' : `<span class="${repCls(o.profit_usd)}">${repUsd(o.profit_usd)}</span>` + (o.estimated ? ' <span class="rest">تقديري</span>' : '');
+      return `<div class="rord"><div class="t"><span>#${esc(o.id)} • ${esc(o.product_name)} ×${esc(o.qty)}</span><span class="rst ${esc(o.status)}">${esc(REP_ST[o.status] || o.status)}</span></div><div class="m"><span style="direction:ltr;display:inline-block">${esc(repDate(o.created_at))}</span> • ID: <b>${esc(o.player_id)}</b><br>دفع: <b>$${repFmt(o.total_usd)}</b> • تكلفتك: <b>${cost}</b> • ربحك: <b>${prof}</b></div></div>`;
+    }).join('') : '<div class="rgrey">ما عنده طلبات.</div>') + (d.orders_total > d.orders.length ? `<div class="rgrey">عرض آخر ${esc(d.orders.length)} طلب من ${esc(d.orders_total)} (الإجماليات أعلاه تشمل كل طلباته).</div>` : '') + '</div>';
+    box.innerHTML = h;
+  } catch (e) { if ($('rep-cust')) $('rep-cust').textContent = e.message; }
 }
 async function changePassword() {
   const o = ($('pw-old') || {}).value || '', n = ($('pw-new') || {}).value || '';
