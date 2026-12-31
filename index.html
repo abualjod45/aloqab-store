@@ -249,7 +249,13 @@
   .rstats div { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:9px 10px; font-size:12px; color:var(--muted); }
   .rstats b { display:block; color:#fff; font-size:16px; direction:ltr; text-align:right; margin-top:2px; }
 
-  .apk-bar { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:0 0 10px; padding:11px 14px; border-radius:14px; font-family:inherit; font-weight:800; font-size:14px; color:#fff; cursor:pointer; border:1px solid transparent; background:linear-gradient(rgba(24,12,52,.78),rgba(24,12,52,.78)) padding-box, linear-gradient(120deg,#00F0FF,#5D34D0,#FF006E) border-box; box-shadow:0 0 18px rgba(93,52,208,.45); }
+  .apk-bar { display:flex; align-items:center; gap:10px; width:100%; margin:0 0 10px; padding:8px 10px; border-radius:16px; font-family:inherit; color:#fff; cursor:pointer; text-align:right; border:1px solid transparent; background:linear-gradient(rgba(22,11,48,.82),rgba(22,11,48,.82)) padding-box, linear-gradient(120deg,rgba(0,240,255,.7),rgba(93,52,208,.6),rgba(255,0,110,.7)) border-box; box-shadow:0 6px 20px rgba(10,0,40,.5); transition:transform .3s cubic-bezier(.34,1.56,.64,1); }
+  .apk-bar:active { transform:scale(.98); }
+  .apk-ico { width:40px; height:40px; border-radius:11px; flex:none; object-fit:cover; box-shadow:0 0 12px rgba(0,240,255,.35); }
+  .apk-txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .apk-txt b { font-size:14px; font-weight:800; line-height:1.4; }
+  .apk-txt small { font-size:11.5px; color:var(--muted); line-height:1.4; }
+  .apk-chip { flex:none; padding:7px 14px; border-radius:20px; font-size:12.5px; font-weight:800; background:linear-gradient(135deg,#5D34D0,#FF006E); box-shadow:0 4px 14px rgba(255,0,110,.35); }
   .apk-note { white-space:pre-wrap; line-height:1.9; font-size:14px; text-align:right; }
   .toast { background:rgba(24,10,56,.92); border:1px solid var(--gold); box-shadow:0 0 22px rgba(0,240,255,.35); }
 </style>
@@ -340,10 +346,10 @@
 
 <div class="overlay" id="apk-modal" onclick="if(event.target===this) closeModalLayer()">
   <div class="modal-card">
-    <div class="modal-head"><h3>📲 تنزيل التطبيق</h3><button class="close-modal" onclick="closeModalLayer()">✕</button></div>
+    <div class="modal-head"><h3>📲 تنزيل تطبيق المتجر</h3><button class="close-modal" onclick="closeModalLayer()">✕</button></div>
     <div class="pnote apk-note" id="apk-note" style="margin-top:0"></div>
     <a id="apk-go" class="buy-btn" href="#" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:12px;padding:13px">⬇️ تحميل الآن</a>
-    <button class="back-btn" id="apk-edit" hidden style="width:100%;margin-top:8px" onclick="closeThen(function(){openNoteEditor('a','0','تنزيل التطبيق')})">📝 تعديل الشرح (أدمن)</button>
+    <button class="back-btn" id="apk-edit" hidden style="width:100%;margin-top:8px" onclick="closeThen(function(){openNoteEditor('a','0','تنزيل تطبيق المتجر')})">📝 تعديل الشرح (أدمن)</button>
   </div>
 </div>
 
@@ -961,7 +967,7 @@ function apkAvailable() {
   try { sa = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || String(document.referrer).indexOf('android-app://') === 0; } catch (e) {}
   return !sa;
 }
-function apkInner() { return apkAvailable() ? '<button class="apk-bar" onclick="openApk()">📲 تنزيل التطبيق</button>' : ''; }
+function apkInner() { return apkAvailable() ? '<button class="apk-bar" onclick="openApk()"><img class="apk-ico" src="./icon-192.png" alt="" onerror="this.style.display=\'none\'"><span class="apk-txt"><b>حمّل تطبيق ALOQAB STORE</b><small>يفتح مباشرة من شاشة جوالك</small></span><span class="apk-chip">تحميل</span></button>' : ''; }
 function apkBtn() { return '<div class="apk-slot">' + apkInner() + '</div>'; }
 function apkRefresh() { document.querySelectorAll('.apk-slot').forEach(el => { el.innerHTML = apkInner(); }); }
 function openApk() {
