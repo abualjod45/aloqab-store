@@ -248,6 +248,9 @@
   .rstats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0; }
   .rstats div { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:9px 10px; font-size:12px; color:var(--muted); }
   .rstats b { display:block; color:#fff; font-size:16px; direction:ltr; text-align:right; margin-top:2px; }
+
+  .apk-bar { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:0 0 10px; padding:11px 14px; border-radius:14px; font-family:inherit; font-weight:800; font-size:14px; color:#fff; cursor:pointer; border:1px solid transparent; background:linear-gradient(rgba(24,12,52,.78),rgba(24,12,52,.78)) padding-box, linear-gradient(120deg,#00F0FF,#5D34D0,#FF006E) border-box; box-shadow:0 0 18px rgba(93,52,208,.45); }
+  .apk-note { white-space:pre-wrap; line-height:1.9; font-size:14px; text-align:right; }
   .toast { background:rgba(24,10,56,.92); border:1px solid var(--gold); box-shadow:0 0 22px rgba(0,240,255,.35); }
 </style>
 </head>
@@ -335,6 +338,15 @@
   </div>
 </div>
 
+<div class="overlay" id="apk-modal" onclick="if(event.target===this) closeModalLayer()">
+  <div class="modal-card">
+    <div class="modal-head"><h3>📲 تنزيل التطبيق</h3><button class="close-modal" onclick="closeModalLayer()">✕</button></div>
+    <div class="pnote apk-note" id="apk-note" style="margin-top:0"></div>
+    <a id="apk-go" class="buy-btn" href="#" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:12px;padding:13px">⬇️ تحميل الآن</a>
+    <button class="back-btn" id="apk-edit" hidden style="width:100%;margin-top:8px" onclick="closeThen(function(){openNoteEditor('a','0','تنزيل التطبيق')})">📝 تعديل الشرح (أدمن)</button>
+  </div>
+</div>
+
 <div class="overlay" id="pay-modal" onclick="if(event.target===this) closePay()">
   <div class="sheet" id="pay-sheet"></div>
 </div>
@@ -392,6 +404,7 @@ async function api(path, opts = {}) {
 let authMode = 'login';
 async function initLogin() {
   try { state.config = await (await fetch(API + '/api/config')).json(); } catch (e) {}
+  apkRefresh();
   const id = state.config && state.config.googleClientId;
   if (id && !state.token) { $('google-wrap').hidden = false; gsiRender('google-btn', googleLogin); }
 }
@@ -462,7 +475,7 @@ function pushLayer(t) {
   hist.push(t);
   try { history.pushState({ l: hist.length }, ''); } catch (e) {}
 }
-function closeModalsUI() { ['order-modal', 'pay-modal', 'receipt-modal', 'note-modal'].forEach(id => { const el = $(id); if (el) el.classList.remove('open'); }); }
+function closeModalsUI() { ['order-modal', 'pay-modal', 'receipt-modal', 'note-modal', 'apk-modal'].forEach(id => { const el = $(id); if (el) el.classList.remove('open'); }); }
 function undoLayer(t) {
   restoring = true;
   try {
@@ -592,8 +605,8 @@ function noteContext(p) {
 let noteEdit = null;
 function openNoteEditor(kind, ref, name) {
   noteEdit = { kind, ref: String(ref) };
-  $('note-title').textContent = (kind === 'c' ? 'ملاحظة القسم: ' : 'ملاحظة المنتج: ') + (name || '');
-  $('note-hint').textContent = kind === 'c'
+  $('note-title').textContent = kind === 'a' ? 'شرح تنزيل التطبيق' : (kind === 'c' ? 'ملاحظة القسم: ' : 'ملاحظة المنتج: ') + (name || '');
+  $('note-hint').textContent = kind === 'a' ? 'يظهر للزبون بعد ضغط زر «تنزيل التطبيق». اكتب طريقة التثبيت بشكل مختصر (سطر لكل خطوة). احذف النص ليرجع الشرح الافتراضي.' : kind === 'c'
     ? 'تظهر للزبون عند شراء أي منتج داخل هذا القسم وأقسامه الفرعية. اكتب {country} وسيتحول لاسم القسم الفرعي (بدون كلمة بلاي ستيشن أو غوغل).'
     : 'تظهر للزبون عند شراء هذا المنتج، وتغلب على ملاحظة القسم.';
   $('note-text').value = (state.notes || {})[kind + ':' + ref] || '';
@@ -739,9 +752,9 @@ function render() {
     else if (state.productsError) body = `<div class="state-box"><div>${esc(state.productsError)}</div><button class="retry-btn" onclick="loadProducts()">إعادة المحاولة</button></div>`;
     else if (!state.products.length) body = `<div class="state-box">لا توجد منتجات متاحة حالياً.</div>`;
     else body = '';
-    if (body) { main.innerHTML = `<div class="products-grid">${body}</div>`; }
+    if (body) { main.innerHTML = apkBtn() + `<div class="products-grid">${body}</div>`; }
     else {
-      main.innerHTML = `<div class="toolbar"><input class="sinput" id="psearch" type="search" placeholder="ابحث عن تطبيق أو لعبة..." value="${esc(state.q)}"></div><div id="crumb" class="crumb"></div><div class="products-grid" id="pgrid"></div>`;
+      main.innerHTML = apkBtn() + `<div class="toolbar"><input class="sinput" id="psearch" type="search" placeholder="ابحث عن تطبيق أو لعبة..." value="${esc(state.q)}"></div><div id="crumb" class="crumb"></div><div class="products-grid" id="pgrid"></div>`;
       $('psearch').oninput = (e) => { state.q = e.target.value; renderGrid(); };
       renderGrid();
     }
@@ -770,7 +783,7 @@ function render() {
   if (v === 'account') {
     $('nav-account').classList.add('active');
     const m = state.me;
-    main.innerHTML = head('حسابي') + `<div class="panel-card"><div class="row"><span>اسم المستخدم</span><strong style="direction:ltr">${esc(m.username)}</strong></div><div class="row"><span>الرصيد</span><strong style="color:var(--gold)">${money(m.balance_usd)}</strong></div></div><div class="panel-card"><h3>حساب Google</h3>${m.google_linked ? '<div class="sub" style="color:var(--ok)">✅ حسابك مرتبط بـ Google</div>' : (state.config && state.config.googleClientId ? '<div class="sub" style="margin-bottom:8px">اربط حسابك بـ Google لتدخل به لاحقاً.</div><div id="google-link-btn" style="display:flex;justify-content:center"></div>' : '<div class="sub">غير مفعّل حالياً.</div>')}</div><div class="panel-card"><h3>تغيير كلمة المرور</h3><input class="sinput" id="pw-old" type="password" placeholder="كلمة المرور الحالية" autocomplete="current-password" style="width:100%;margin-bottom:8px"><input class="sinput" id="pw-new" type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" autocomplete="new-password" style="width:100%;margin-bottom:8px"><button class="ok-btn" style="width:100%" onclick="changePassword()">حفظ كلمة المرور</button></div>${m.is_admin ? '<button class="ghost-btn" style="margin-bottom:10px" onclick="switchTab(\'reports\')">📊 التقارير</button><button class="ghost-btn" style="margin-bottom:10px" onclick="switchTab(\'admin\')">🛠️ لوحة الأدمن</button>' : ''}<button class="ghost-btn" onclick="doLogout()">تسجيل الخروج</button>`;
+    main.innerHTML = head('حسابي') + apkBtn() + `<div class="panel-card"><div class="row"><span>اسم المستخدم</span><strong style="direction:ltr">${esc(m.username)}</strong></div><div class="row"><span>الرصيد</span><strong style="color:var(--gold)">${money(m.balance_usd)}</strong></div></div><div class="panel-card"><h3>حساب Google</h3>${m.google_linked ? '<div class="sub" style="color:var(--ok)">✅ حسابك مرتبط بـ Google</div>' : (state.config && state.config.googleClientId ? '<div class="sub" style="margin-bottom:8px">اربط حسابك بـ Google لتدخل به لاحقاً.</div><div id="google-link-btn" style="display:flex;justify-content:center"></div>' : '<div class="sub">غير مفعّل حالياً.</div>')}</div><div class="panel-card"><h3>تغيير كلمة المرور</h3><input class="sinput" id="pw-old" type="password" placeholder="كلمة المرور الحالية" autocomplete="current-password" style="width:100%;margin-bottom:8px"><input class="sinput" id="pw-new" type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" autocomplete="new-password" style="width:100%;margin-bottom:8px"><button class="ok-btn" style="width:100%" onclick="changePassword()">حفظ كلمة المرور</button></div>${m.is_admin ? '<button class="ghost-btn" style="margin-bottom:10px" onclick="switchTab(\'reports\')">📊 التقارير</button><button class="ghost-btn" style="margin-bottom:10px" onclick="switchTab(\'admin\')">🛠️ لوحة الأدمن</button>' : ''}<button class="ghost-btn" onclick="doLogout()">تسجيل الخروج</button>`;
     if (!m.google_linked && state.config && state.config.googleClientId) gsiRender('google-link-btn', googleLink);
     return;
   }
@@ -938,6 +951,25 @@ async function repCust(name) {
     }).join('') : '<div class="rgrey">ما عنده طلبات.</div>') + (d.orders_total > d.orders.length ? `<div class="rgrey">عرض آخر ${esc(d.orders.length)} طلب من ${esc(d.orders_total)} (الإجماليات أعلاه تشمل كل طلباته).</div>` : '') + '</div>';
     box.innerHTML = h;
   } catch (e) { if ($('rep-cust')) $('rep-cust').textContent = e.message; }
+}
+
+// ===== تنزيل التطبيق (APK) =====
+const APK_DEFAULT = 'طريقة التثبيت على أندرويد:\n1) اضغط «تحميل الآن» وانتظر انتهاء التنزيل.\n2) افتح الملف من إشعار التنزيل أو من مجلد التنزيلات.\n3) إذا طلب الجوال «السماح بالتثبيت من هذا المصدر» اضغط «السماح».\n4) إذا ظهر تحذير Play Protect اضغط «تثبيت على أي حال».\n5) افتح التطبيق وسجّل دخولك بحسابك.\n\nآيفون: افتح المتجر من Safari ثم مشاركة ثم «إضافة إلى الشاشة الرئيسية».';
+function apkAvailable() {
+  const apk = state.config && state.config.apk; if (!apk) return false;
+  let sa = false;
+  try { sa = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || String(document.referrer).indexOf('android-app://') === 0; } catch (e) {}
+  return !sa;
+}
+function apkInner() { return apkAvailable() ? '<button class="apk-bar" onclick="openApk()">📲 تنزيل التطبيق</button>' : ''; }
+function apkBtn() { return '<div class="apk-slot">' + apkInner() + '</div>'; }
+function apkRefresh() { document.querySelectorAll('.apk-slot').forEach(el => { el.innerHTML = apkInner(); }); }
+function openApk() {
+  if (!apkAvailable()) return;
+  $('apk-note').textContent = (state.notes || {})['a:0'] || APK_DEFAULT;
+  $('apk-go').href = state.config.apk;
+  $('apk-edit').hidden = !(state.me && state.me.is_admin);
+  pushLayer('modal'); $('apk-modal').classList.add('open');
 }
 async function changePassword() {
   const o = ($('pw-old') || {}).value || '', n = ($('pw-new') || {}).value || '';
